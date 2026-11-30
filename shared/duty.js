@@ -183,7 +183,7 @@ var KCD = (function () {
     return h;
   }
   function reportView() {
-    var isT = ROLE === "teacher", mine = isT ? (window.KCW && KCW.scopeTeam("teacher")) : "";
+    var isS = ROLE === "student", isT = ROLE === "teacher" || isS, mine = isS ? myTid() : isT ? (window.KCW && KCW.scopeTeam("teacher")) : "";
     if (isT) ui.team = mine;
     var tid = ui.team, ts = isT ? D.teams.filter(function (t) { return "t" + t.no === mine; }) : D.teams;
     var head = '<div class="card"><h3>✅ 任務檢核' + (isT ? "（本小隊）" : "（全部小隊）") + '</h3><p class="mut" style="margin:0 0 6px">選擇訓練場次，查看各幹部的任務完成狀況。</p>' + pills() + "</div>";
@@ -194,6 +194,7 @@ var KCD = (function () {
     var nDone = ts.filter(function (t) { return allDone(comp("t" + t.no, ui.n)); }).length;
     var matrix = '<div class="card"><h3>' + TR[ui.n - 1][1] + "行前訓練　任務完成總表</h3><p>" + (isT ? "" : "已全部完成 <b>" + nDone + "</b> / " + ts.length + " 個小隊；<b style=\"color:#d9534f\">" + (ts.length - nDone) + "</b> 個小隊尚有未完成。") + '</p><div class="scroll"><table class="gt"><tr><th>小隊</th>' + COLS.map(function (k) { return '<th style="text-align:center">' + k[1] + '<br><small style="font-weight:normal;opacity:.75">' + (isT && ts[0] ? E(who(ts[0], k[2])) : RT[k[2]]) + "</small></th>"; }).join("") + '<th style="text-align:center">本次</th></tr>' + rows.join("") + '</table></div><p class="mut">✔ 完成　<span style="color:#e0a21b">黃</span>＝部分完成（已完成數/應完成數）　<span style="color:#d9534f">紅</span>＝尚未開始。點小隊名稱看明細。每欄下方為負責幹部；正式活動 10 天手冊請到行政長的「📋 正式活動手冊上傳」查看。</p></div>';
     var sel = isT ? "" : '<div class="card"><div class="row"><select data-do="dTeamSel"><option value="">（選擇小隊查看明細）</option>' + D.teams.map(function (t) { return '<option value="t' + t.no + '"' + (tid === "t" + t.no ? " selected" : "") + ">第 " + t.no + " 小隊（" + E(t.teacher) + "）</option>"; }).join("") + "</select></div></div>";
+    if (isS) return head + matrix + '<div class="card"><p class="mut" style="margin:0">這裡只顯示本小隊各項任務的完成狀況；隊員名單與表現紀錄只有小隊老師看得到。各項任務請到「🎖️ 幹部任務」完成。</p></div>';
     return head + matrix + sel + (tid ? detailHtml(tid) : (isT ? "" : '<div class="card"><p class="mut">點總表中的小隊名稱，或從上方選單選擇，查看該小隊的個別資料。</p></div>'));
   }
   /* ---------- 照片分享（學生端／教師端）：每次行前訓練資訊長上傳的照片 ---------- */
@@ -252,10 +253,12 @@ var KCD = (function () {
   function photoCheck(k) {
     ensureSessions(); var c = CK[k], ts = ckTeams(k), ns = c.n ? [c.n] : [1, 2, 3, 4, 5, 6], need = k === "info" ? 5 : 2;
     var get = function (t, n) { var v = ((A_()[k + ":pt" + n] || {})["t" + t.no]) || {}; return k === "info" ? (v.list || []) : [v.before ? { l: "用餐前", p: v.before } : null, v.after ? { l: "用餐後", p: v.after } : null].filter(Boolean); };
-    var okT = ts.filter(function (t) { return ns.every(function (n) { return get(t, n).length >= need; }); }).length;
-    var title = k === "info" ? "📷 資訊長：行前訓練照片／影片上傳檢核（每次 5 張）" : "🌱 環保長：午餐用餐前後照片上傳檢核（每次 2 張）";
+    var nvid = function (t, n) { return k === "info" ? (((A_()["info:pt" + n] || {})["t" + t.no] || {}).vids || []).length : 1; };
+    var ok1 = function (t, n) { return get(t, n).length >= need && nvid(t, n) >= 1; };
+    var okT = ts.filter(function (t) { return ns.every(function (n) { return ok1(t, n); }); }).length;
+    var title = k === "info" ? "📷 資訊長：行前訓練照片／影片上傳檢核（每次照片 5 張＋影片 1～3 支，影片傳 1 支即完成）" : "🌱 環保長：午餐用餐前後照片上傳檢核（每次 2 張）";
     var h = ckCtl(k) + '<div class="card"><h3>' + title + "</h3><p>" + (c.n ? TR[c.n - 1][1] : "全部 6 次") + " 全部繳交完成的小隊 <b>" + okT + "</b> / " + ts.length + "；尚未完成 <b style=\"color:#d9534f\">" + (ts.length - okT) + '</b> 隊。</p><div class="scroll"><table class="gt"><tr><th>小隊</th><th>' + (k === "info" ? "資訊長" : "環保長") + "</th>" + ns.map(function (n) { return '<th style="text-align:center;font-size:12px">' + E(TR[n - 1][1]) + "<br>" + E(TR[n - 1][0].slice(5)) + "</th>"; }).join("") + "</tr>" +
-      ts.map(function (t) { var done = ns.every(function (n) { return get(t, n).length >= need; }); return '<tr style="' + (done ? "" : "background:rgba(217,83,79,.07)") + '"><td><a href="#" data-do="cTeam" data-k="' + k + '" data-t="t' + t.no + '"><b>第 ' + t.no + " 隊</b></a></td><td>" + E(t.roles[k === "info" ? "info" : "eco"] || "—") + "</td>" + ns.map(function (n) { var nv = k === "info" ? (((A_()["info:pt" + n] || {})["t" + t.no] || {}).vids || []).length : 0; return '<td style="text-align:center">' + ckChip(get(t, n).length, need) + (nv ? ' <span class="badge" style="background:#4a7bd0;color:#fff">🎬' + nv + "</span>" : "") + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div></div>";
+      ts.map(function (t) { var done = ns.every(function (n) { return ok1(t, n); }); return '<tr style="' + (done ? "" : "background:rgba(217,83,79,.07)") + '"><td><a href="#" data-do="cTeam" data-k="' + k + '" data-t="t' + t.no + '"><b>第 ' + t.no + " 隊</b></a></td><td>" + E(t.roles[k === "info" ? "info" : "eco"] || "—") + "</td>" + ns.map(function (n) { var nv = k === "info" ? (((A_()["info:pt" + n] || {})["t" + t.no] || {}).vids || []).length : 0; return '<td style="text-align:center">' + ckChip(get(t, n).length, need) + (k === "info" ? '<br><span class="badge" style="background:' + (nv ? "#2e9e5b" : "#d9534f") + ';color:#fff;white-space:nowrap">🎬 ' + (nv ? nv + " 支" : "未上傳") + "</span>" : "") + "</td>"; }).join("") + "</tr>"; }).join("") + "</table></div></div>";
     if (c.team || c.n) h += ts.map(function (t) { var body = ns.map(function (n) { var L = get(t, n); return "<div><b>" + E(TR[n - 1][1]) + "（" + E(TR[n - 1][0]) + "）</b><br>" + (L.length ? L.map(function (x) { return k === "info" ? phView(x) : "<span><small>" + x.l + "</small><br>" + phView(x.p) + "</span>"; }).join("") : '<span class="mut">尚未上傳</span>') + (k === "info" ? vidList((A_()["info:pt" + n] || {})["t" + t.no]) : "") + "</div>"; }).join(""); return '<div class="card"><h4 style="margin:0 0 6px">第 ' + t.no + " 小隊</h4>" + body + "</div>"; }).join("");
     return h;
   }
@@ -265,7 +268,7 @@ var KCD = (function () {
     var tabs = ctx.TABS;
     if (role === "teacher" || role === "student") {
       var i = tabs.map(function (x) { return x[0]; }).indexOf("crew"); tabs.splice(i < 0 ? tabs.length : i + 1, 0, ["duty", role === "student" ? "🎖️ 幹部任務" : "🎖️ 幹部入口"]); ctx.V.duty = function () { if (ensureSessions()) KC.save(); return dutyView(); };
-      if (role === "teacher") { tabs.push(["dreport", "✅ 任務檢核"]); ctx.V.dreport = function () { if (ensureSessions()) KC.save(); return reportView(); }; }
+      if (role === "teacher" || role === "student") { tabs.push(["dreport", "✅ 任務檢核"]); ctx.V.dreport = function () { if (ensureSessions()) KC.save(); return reportView(); }; }
     } else { var j = tabs.map(function (x) { return x[0]; }).indexOf("gear"); tabs.splice(j < 0 ? tabs.length : j + 1, 0, ["dreport", "✅ 任務檢核"]); ctx.V.dreport = function () { if (ensureSessions()) KC.save(); return reportView(); }; }
     var H = ctx.H;
     if (role === "admin") {

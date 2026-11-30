@@ -203,10 +203,11 @@ var KCW = (function () {
   /* 學生端分頁：幹部多出「幹部任務」，小隊長另有「裝備檢核」 */
   function tabsFor(role, tabs, me) {
     if (role !== "student" || !me) return;
-    for (var i = tabs.length - 1; i >= 0; i--) if (tabs[i][0] === "duty" || tabs[i][0] === "gear") tabs.splice(i, 1);
+    for (var i = tabs.length - 1; i >= 0; i--) if (tabs[i][0] === "duty" || tabs[i][0] === "gear" || tabs[i][0] === "dreport") tabs.splice(i, 1);
     var cr = cadreRoles(me); if (!cr.length) return;
     var at = tabs.map(function (x) { return x[0]; }).indexOf("crew") + 1, add = [["duty", "🎖️ 幹部任務"]];
     if (cr.indexOf("leader") >= 0) add.push(["gear", "裝備檢核"]);
+    add.push(["dreport", "✅ 任務檢核"]);   /* 幹部可看本小隊各項任務完成狀況 */
     Array.prototype.splice.apply(tabs, [at, 0].concat(add));
   }
 
