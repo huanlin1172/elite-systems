@@ -209,7 +209,7 @@ var KCD = (function () {
   }
 
   /* ---------- 行政端：幹部上傳檢核（行政長手冊／資訊長訓練照片／環保長用餐照片），可選分次或全部、分小隊或所有小隊 ---------- */
-  var CK = { hb: { team: "", day: 0 }, info: { team: "", n: 0 }, eco: { team: "", n: 0 }, hbk: { team: "", n: 0 }, att: { team: "", n: 0 } };
+  var CK = { hb: { team: "", day: 0 }, info: { team: "", n: 0 }, eco: { team: "", n: 0 }, hbk: { team: "", n: 0 }, att: { team: "", n: 0 }, beh: { team: "", n: 0 } };
   function ckTeams(k) { return D.teams.filter(function (t) { return !CK[k].team || "t" + t.no === CK[k].team; }); }
   function ckCtl(k) {
     var c = CK[k], h = '<div class="card"><div class="row"><select data-do="cT" data-k="' + k + '"><option value="">全部小隊（' + D.teams.length + "）</option>" + D.teams.map(function (t) { return '<option value="t' + t.no + '"' + (c.team === "t" + t.no ? " selected" : "") + ">第 " + t.no + " 小隊（" + E(t.teacher) + "）</option>"; }).join("") + "</select>";
@@ -246,6 +246,29 @@ var KCD = (function () {
         var o = st(t, n);
         return '<div style="margin:6px 0"><b>' + E(TR[n - 1][1]) + "</b>　" + (o.n && o.m >= o.n ? '<span style="color:#2e9e5b">已點完</span>' : '<span class="mut">' + (o.m ? "點名中" : "未點名") + "</span>") + "<br>出席 " + o.出席.length + "　遲到 " + o.遲到.length + "　請假 " + o.請假.length + "　缺席 " + o.缺席.length + "　未點 " + o.未點.length +
           [["缺席", "#d9534f"], ["請假", "#3a78c2"], ["遲到", "#b07a00"], ["未點", "#777"]].map(function (k) { return o[k[0]].length && (k[0] !== "未點" || o.m) ? '<br><span style="color:' + k[1] + '"><b>' + k[0] + "：</b>" + o[k[0]].map(E).join("、") + "</span>" : ""; }).join("") + "</div>";
+      }).join("") + "</div>";
+    }).join("");
+    return h;
+  }
+  /* 行政端：副小隊長的小隊員行為表現（呈現方式比照其他檢核頁，分小隊） */
+  function behCheck() {
+    ensureSessions(); var c = CK.beh, ts = ckTeams("beh"), ns = c.n ? [c.n] : [1, 2, 3, 4, 5, 6], COL = { 優良: "#2e9e5b", 良好: "#5aa36f", 尚可: "#e0a21b", 需關注: "#d9534f", 未評: "#777" };
+    var st = function (t, n) { var tid = "t" + t.no, sid = "pt" + n, A = KC.S.att["beh:" + sid] || {}, ms = members(tid, sid), o = { 優良: [], 良好: [], 尚可: [], 需關注: [], 未評: [], n: ms.length, sp: (((KC.S.att["sp:" + sid] || {})[tid]) || {}).items || [] };
+      ms.forEach(function (s) { var r = A[s.id] || {}; o[r.r || "未評"].push({ name: s.name, note: r.note || "" }); }); o.m = o.n - o.未評.length; return o; };
+    var tot = { 優良: 0, 良好: 0, 尚可: 0, 需關注: 0, 未評: 0, n: 0, m: 0, sp: 0 }, fullN = 0;
+    ts.forEach(function (t) { ns.forEach(function (n) { var o = st(t, n); BEH.concat(["未評"]).forEach(function (k) { tot[k] += o[k].length; }); tot.n += o.n; tot.m += o.m; tot.sp += o.sp.length; if (o.n && o.m >= o.n) fullN++; }); });
+    var pct = tot.n ? Math.round(tot.m * 100 / tot.n) : 0;
+    var h = ckCtl("beh") + '<div class="card"><h3>🤝 副小隊長　小隊員行為表現　統計</h3>' +
+      '<div class="grid"><div class="stat"><b>' + pct + '%</b><span>評量完成率</span></div>' + BEH.map(function (k) { return '<div class="stat"><b style="color:' + COL[k] + '">' + tot[k] + "</b><span>" + k + "</span></div>"; }).join("") + '<div class="stat"><b>' + tot.未評 + '</b><span>未評量</span></div><div class="stat"><b>' + tot.sp + '</b><span>特殊狀況記錄</span></div><div class="stat"><b>' + fullN + "/" + ts.length * ns.length + '</b><span>副小隊長已評完</span></div></div>' +
+      '<div class="scroll" style="margin-top:8px"><table class="gt"><tr><th>小隊</th><th>副小隊長</th>' + ns.map(function (n) { return '<th style="text-align:center;font-size:12px">' + E(TR[n - 1][1]) + "<br>" + E(TR[n - 1][0].slice(5)) + "</th>"; }).join("") + "</tr>" +
+      ts.map(function (t) { return '<tr><td><a href="#" data-do="cTeam" data-k="beh" data-t="t' + t.no + '"><b>第 ' + t.no + " 隊</b></a></td><td>" + E(t.roles.vice || "—") + "</td>" + ns.map(function (n) { var o = st(t, n); return '<td style="text-align:center">' + ckChip(o.m, o.n) + (o.尚可.length ? ' <span class="badge wn">可' + o.尚可.length + "</span>" : "") + (o.需關注.length ? ' <span class="badge no">關注' + o.需關注.length + "</span>" : "") + (o.sp.length ? ' <span class="badge" style="background:#6b5bd2;color:#fff">記' + o.sp.length + "</span>" : "") + '<br><small class="mut">' + (o.n && o.m >= o.n ? "已評完" : o.m ? "評量中" : "未評量") + "</small></td>"; }).join("") + "</tr>"; }).join("") +
+      '</table></div><p class="mut">綠＝已評量人數／應到人數；「可」＝尚可、「關注」＝需關注人數、「記」＝特殊狀況記錄筆數。點小隊名稱看名單與說明。</p></div>';
+    if (c.team || c.n) h += ts.map(function (t) {
+      return '<div class="card"><h4 style="margin:0 0 6px">第 ' + t.no + " 小隊（" + E(t.teacher) + "）　副小隊長：" + E(t.roles.vice || "—") + "</h4>" + ns.map(function (n) {
+        var o = st(t, n), li = function (x) { return E(x.name) + (x.note ? "（" + E(x.note) + "）" : ""); };
+        return '<div style="margin:6px 0"><b>' + E(TR[n - 1][1]) + "</b>　" + (o.n && o.m >= o.n ? '<span style="color:#2e9e5b">已評完</span>' : '<span class="mut">' + (o.m ? "評量中" : "未評量") + "</span>") + "<br>" + BEH.map(function (k) { return k + " " + o[k].length; }).join("　") + "　未評 " + o.未評.length +
+          ["需關注", "尚可", "良好", "優良"].concat(o.m ? ["未評"] : []).map(function (k) { return o[k].length ? '<br><span style="color:' + COL[k] + '"><b>' + k + "：</b>" + o[k].map(li).join("、") + "</span>" : ""; }).join("") +
+          (o.sp.length ? '<div style="margin-top:4px;padding:6px 8px;background:#f4f1ff;border-radius:8px"><b>📝 特殊狀況記錄</b>' + o.sp.map(function (it) { var s = KC.student(it.sid); return '<div class="mut" style="margin-top:2px">' + E(it.at || "") + (s ? "　<b>" + E(s.name) + "</b>" : "　全隊") + "：" + E(it.text || "") + "</div>"; }).join("") + "</div>" : "") + "</div>";
       }).join("") + "</div>";
     }).join("");
     return h;
@@ -294,8 +317,8 @@ var KCD = (function () {
     var H = ctx.H;
     if (role === "admin") {
       var ia = tabs.map(function (x) { return x[0]; }).indexOf("dreport");
-      tabs.splice(ia + 1, 0, ["ck_att", "🧭 小隊長行前訓練點名"], ["ck_hbk", "📒 行前訓練單車手冊"], ["ck_hb", "📋 10天正式環臺手冊"], ["ck_info", "📷 資訊長檢核"], ["ck_eco", "🌱 環保長檢核"]);
-      ctx.V.ck_att = attCheck; ctx.V.ck_hb = hbCheck; ctx.V.ck_hbk = hbkCheck; ctx.V.ck_info = function () { return photoCheck("info"); }; ctx.V.ck_eco = function () { return photoCheck("eco"); };
+      tabs.splice(ia + 1, 0, ["ck_att", "🧭 小隊長行前訓練點名"], ["ck_beh", "🤝 副小隊長隊員表現"], ["ck_hbk", "📒 行前訓練單車手冊"], ["ck_hb", "📋 10天正式環臺手冊"], ["ck_info", "📷 資訊長檢核"], ["ck_eco", "🌱 環保長檢核"]);
+      ctx.V.ck_att = attCheck; ctx.V.ck_beh = behCheck; ctx.V.ck_hb = hbCheck; ctx.V.ck_hbk = hbkCheck; ctx.V.ck_info = function () { return photoCheck("info"); }; ctx.V.ck_eco = function () { return photoCheck("eco"); };
     }
     H.cT = function (d, el) { CK[d.k].team = el.value; ctx.render(); };
     H.cD = function (d, el) { CK.hb.day = +el.value; ctx.render(); };
