@@ -79,10 +79,10 @@ var KCP = (function () {
     return a;
   }
   function docState(l, d) { return l.ok && l.ok[d.k] ? badge("已核准", "ok") : d.have ? badge("已上傳，待審", "wn") : badge(d.req ? "尚未繳交" : "尚未繳交（補訓完成前）", "no"); }
-  function docRows(l, admin) {
+  function docRows(l, admin, stu) {
     return '<div style="margin-top:6px"><b>應繳文件</b>' + reqDocs(l).map(function (d) {
       var view = d.k === "paper" ? (d.have ? '<a href="#" data-do="ptView" data-id="' + l.id + '">檢視</a>' : "") : (l[d.k] || []).map(function (it, i) { return '<a href="#" data-do="ptAttView" data-id="' + l.id + '" data-k="' + d.k + '" data-i="' + i + '">📎' + E(it.name) + "</a>"; }).join(" ");
-      if (!admin) return '<div style="margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:8px">' + (d.have ? "✔ " : "✘ ") + E(d.label) + "　" + docState(l, d) + "<br>" + (d.k === "paper" ? view : attList(l, d.k, !(l.ok && l.ok[d.k]))) + "<br>" + upBtn(l, d) + "</div>";
+      if (stu) return '<div style="margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:8px">' + (d.have ? "✔ " : "✘ ") + E(d.label) + "　" + docState(l, d) + "<br>" + (d.k === "paper" ? view : attList(l, d.k, !(l.ok && l.ok[d.k]))) + "<br>" + upBtn(l, d) + "</div>";
       return '<div style="margin:3px 0">' + (d.have ? "✔ " : "✘ ") + E(d.label) + "　" + docState(l, d) + "　" + view +
         (admin && d.have ? ' <button class="sm ' + (l.ok && l.ok[d.k] ? "sec" : "pri") + '" data-do="ptDocOk" data-id="' + l.id + '" data-k="' + d.k + '">' + (l.ok && l.ok[d.k] ? "取消核准" : "核准此文件") + "</button>" : "") + "</div>";
     }).join("") + "</div>";
@@ -140,7 +140,7 @@ var KCP = (function () {
       return '<div class="nt"><b>' + (isPT(l) ? "第 " + l.n + " 次" + C.noun + "　" : "") + E(l.date) + "</b>　" + E(l.type) + "　" + stBadge(l) + " " + (l.late ? badge("逾期申請", "no") : "") + " " + doneBadge(l) +
         "<br>" + E(l.reason) + (isPT(l) ? '<br><span class="mut">補訓：' + E(mkText(l)) + dealine(l) + "　簽名：" + E(signTxt(l)) + "</span>" : "") +
         (l.note ? '<br><span class="mut">老師備註：' + E(l.note) + "</span>" : "") + extra +
-        (isPT(l) ? docRows(l, false) + mkLine(l, false) +
+        (isPT(l) ? docRows(l, false, true) + mkLine(l, false) +
           (l.mode === "other" ? '<div style="margin-top:6px"><b>補訓場次</b> <select data-do="ptMkSet" data-id="' + l.id + '"><option value="">請選擇</option>' + sessOpts(l.mk, l.n) + "</select></div>" : "") : "") +
         '<div class="row">' + (isPT(l) ? '<button class="sm sec" data-do="ptPrint" data-id="' + l.id + '">列印申請單</button>' : "") +
         (isPT(l) && l.img ? '<button class="sm sec" data-do="ptView" data-id="' + l.id + '">看已上傳的申請單</button>' : "") +
@@ -245,21 +245,32 @@ var KCP = (function () {
   function seenMap() { try { return JSON.parse(localStorage.getItem(seenKey()) || "{}"); } catch (e) { return {}; } }
   function teamLeaves() { var t = myTeam(); return KC.S.leaves.filter(function (l) { if (!isPT(l)) return false; var s = KC.student(l.sid); return s && s.team === t; }).sort(function (a, b) { return (a.at || "") < (b.at || "") ? 1 : -1; }); }
   function unread() { var m = seenMap(); return teamLeaves().filter(function (l) { return m[l.id] !== sig(l); }).length; }
+  var lvSel = "";
   function notifView() {
-    var t = myTeam(), m = seenMap(), L = teamLeaves();
-    var cards = L.map(function (l) {
-      var s = KC.student(l.sid) || { name: l.sid, cls: "" }, isNew = m[l.id] !== sig(l);
-      return '<div class="nt">' + (isNew ? badge("新", "no") + " " : "") + "<b>" + E(s.cls) + " " + E(s.name) + "</b>　第 " + l.n + " 次" + C.noun + (l.date ? "（" + E(l.date) + "）" : "") + "　" + E(l.type) + "　" + stBadge(l) + (l.late ? " " + badge("逾期申請", "no") : "") +
-        "<br>" + E(l.reason) + '<br><span class="mut">補訓：' + E(mkText(l)) + dealine(l) + "</span>" + docRows(l, false) + mkLine(l, false) + (l.note ? '<br><span class="mut">行政備註：' + E(l.note) + "</span>" : "") + '<div class="mut">申請時間：' + E((l.at || "").replace("T", " ").slice(0, 16)) + "</div></div>";
+    var m = seenMap(), L = teamLeaves();
+    var col = function (l) { return l.status === "approved" ? "#2e9e5b" : l.status === "rejected" ? "#d9534f" : "#e0a21b"; };
+    var stTxt = function (l) { return l.status === "approved" ? "已核准" : l.status === "rejected" ? "已退回" : !l.img ? "待上傳紙本" : "待審核"; };
+    var sess = []; for (var i = 1; i <= C.n; i++) sess.push(i);
+    var grid = sess.map(function (n) {
+      var ls = L.filter(function (l) { return +l.n === n; }), d = sessDate(n);
+      return '<div class="lvc"><div class="lvh"><b>第 ' + n + " 次" + E(C.noun) + "</b><small>" + E(d || "") + "</small><span>" + (ls.length ? ls.length + " 人請假" : "無人請假") + "</span></div>" +
+        (ls.map(function (l) {
+          var s = KC.student(l.sid) || { name: l.sid }, isNew = m[l.id] !== sig(l);
+          return '<button class="lvp' + (lvSel === l.id ? " on" : "") + '" style="border-left-color:' + col(l) + '" data-do="lvPick" data-id="' + l.id + '">' + (isNew ? '<i class="lvnew">新</i>' : "") + "<b>" + E(s.name) + "</b><small>" + E(String(l.type).replace(/（.*）/, "")) + '</small><em style="background:' + col(l) + '">' + stTxt(l) + "</em></button>";
+        }).join("") || '<p class="mut" style="margin:6px 0 0;text-align:center">—</p>') + "</div>";
     }).join("");
-    var inc = KC.S.leaves.filter(function (l) { return isPT(l) && l.mode === "other" && l.status === "approved" && l.assign === t; }).map(function (l) {
-      var s = KC.student(l.sid) || { name: l.sid, cls: "" }, o = KC.team(s.team);
-      return "<tr><td>" + E(s.cls) + " " + E(s.name) + "</td><td>" + E(o ? o.name : "") + "</td><td>第 " + (l.mk || "?") + " 次" + (l.mdate ? "（" + E(l.mdate) + "）" : "") + "</td></tr>";
-    }).join("");
+    var sel = L.filter(function (l) { return l.id === lvSel; })[0], det = "";
+    if (sel) {
+      var s = KC.student(sel.sid) || { name: sel.sid, cls: "" };
+      det = '<div class="card" id="lvDet" style="border:2px solid ' + col(sel) + '"><div class="row" style="justify-content:space-between"><h3 style="margin:0">' + E(s.cls) + " " + E(s.name) + "　第 " + sel.n + " 次" + E(C.noun) + (sel.date ? "（" + E(sel.date) + "）" : "") + '</h3><button class="sm sec" data-do="lvPick" data-id="">收合</button></div>' +
+        "<p>" + E(sel.type) + "　" + stBadge(sel) + (sel.late ? " " + badge("逾期申請", "no") : "") + " " + doneBadge(sel) + "</p><p>事由：" + E(sel.reason) + '</p><p class="mut">補訓：' + E(mkText(sel)) + dealine(sel) + "　簽名：" + E(signTxt(sel)) + "</p>" +
+        docRows(sel, false) + mkLine(sel, false) + (sel.note ? '<p class="mut">行政備註：' + E(sel.note) + "</p>" : "") + '<p class="mut">申請時間：' + E((sel.at || "").replace("T", " ").slice(0, 16)) + "</p></div>";
+    }
     var m2 = {}; L.forEach(function (l) { m2[l.id] = sig(l); }); try { localStorage.setItem(seenKey(), JSON.stringify(m2)); } catch (e) {}
-    return '<div class="card"><h3>🔔 本小隊學生請假通知</h3><p class="mut" style="margin:0">學生送出請假申請、上傳文件或行政端審核後，這裡會更新並標示「新」。核准由行政端執行；核准後該次行前訓練點名名單會自動轉為「請假」。</p></div>' +
-      '<div class="card">' + (cards || '<p class="mut">目前沒有請假申請</p>') + "</div>" +
-      '<div class="card"><h3>派發到本小隊的補訓學生</h3>' + (inc ? '<div class="scroll"><table><tr><th>學生</th><th>原小隊</th><th>補訓場次</th></tr>' + inc + '</table></div><p class="mut">這些學生會出現在該場次的「點名」名單中，請一併點名。</p>' : '<p class="mut">目前沒有</p>') + "</div>";
+    var tot = { a: 0, p: 0, r: 0 }; L.forEach(function (l) { if (l.status === "approved") tot.a++; else if (l.status === "rejected") tot.r++; else tot.p++; });
+    return '<div class="card"><h3>🔔 本小隊請假總覽</h3><p class="mut" style="margin:0 0 6px">依行前訓練場次排列；點隊員名字可看假單內容與應繳文件。核准由行政端執行，核准後該次點名會自動轉為「請假」。</p>' +
+      '<p style="margin:0">共 <b>' + L.length + '</b> 張假單　<span style="color:#2e9e5b">● 已核准 ' + tot.a + '</span>　<span style="color:#b07a00">● 待審核／待上傳 ' + tot.p + '</span>　<span style="color:#d9534f">● 已退回 ' + tot.r + "</span>　<i class=\"lvnew\" style=\"position:static\">新</i> ＝有新資料</p></div>" +
+      '<div class="lvg">' + grid + "</div>" + det;
   }
   /* ---------- 教師端（本小隊）／行政端（全部）：學生送出申請或上傳文件時跳出通知，並在「行訓請假審核」分頁顯示數字 ---------- */
   var NROLE = "";
@@ -300,6 +311,8 @@ var KCP = (function () {
     NROLE = role;
     if (role === "teacher" && KC.id === "g10") {
       var te = ["lvn", ""]; Object.defineProperty(te, 1, { get: function () { var n = unread(); return "🔔 請假通知" + (n ? "（" + n + "）" : ""); } });
+      if (!document.getElementById("lvCss")) { var cs = document.createElement("style"); cs.id = "lvCss"; cs.textContent = ".lvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}.lvc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.lvh{display:flex;flex-direction:column;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}.lvh small{opacity:.65}.lvh span{font-size:12px;margin-top:2px}.lvp{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line);border-left:6px solid #ccc;border-radius:8px;background:#fafafa;padding:6px 8px;margin:4px 0;cursor:pointer;position:relative;font-size:14px}.lvp small{opacity:.7;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lvp em{font-style:normal;color:#fff;border-radius:99px;padding:1px 7px;font-size:12px;white-space:nowrap}.lvp.on{outline:2px solid var(--ac,#1b6f8c)}.lvnew{position:absolute;top:-7px;right:-4px;background:#d9534f;color:#fff;font-style:normal;font-size:11px;border-radius:99px;padding:0 6px}"; document.head.appendChild(cs); }
+      ctx.H.lvPick = function (d) { lvSel = d.id || ""; ctx.render(); if (lvSel) setTimeout(function () { var e = document.getElementById("lvDet"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); };
       ctx.TABS.push(te); ctx.V.lvn = function () { var h = notifView(); svm("v", curMap()); setTimeout(relabel, 0); return h; };
     }
     var tb = ctx.TABS.filter(function (x) { return x[0] === "leave"; })[0];
