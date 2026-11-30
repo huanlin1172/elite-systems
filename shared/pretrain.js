@@ -82,9 +82,16 @@ var KCP = (function () {
   function docRows(l, admin) {
     return '<div style="margin-top:6px"><b>應繳文件</b>' + reqDocs(l).map(function (d) {
       var view = d.k === "paper" ? (d.have ? '<a href="#" data-do="ptView" data-id="' + l.id + '">檢視</a>' : "") : (l[d.k] || []).map(function (it, i) { return '<a href="#" data-do="ptAttView" data-id="' + l.id + '" data-k="' + d.k + '" data-i="' + i + '">📎' + E(it.name) + "</a>"; }).join(" ");
+      if (!admin) return '<div style="margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:8px">' + (d.have ? "✔ " : "✘ ") + E(d.label) + "　" + docState(l, d) + "<br>" + (d.k === "paper" ? view : attList(l, d.k, !(l.ok && l.ok[d.k]))) + "<br>" + upBtn(l, d) + "</div>";
       return '<div style="margin:3px 0">' + (d.have ? "✔ " : "✘ ") + E(d.label) + "　" + docState(l, d) + "　" + view +
         (admin && d.have ? ' <button class="sm ' + (l.ok && l.ok[d.k] ? "sec" : "pri") + '" data-do="ptDocOk" data-id="' + l.id + '" data-k="' + d.k + '">' + (l.ok && l.ok[d.k] ? "取消核准" : "核准此文件") + "</button>" : "") + "</div>";
     }).join("") + "</div>";
+  }
+  function upBtn(l, d) {
+    var st = 'class="sm ' + (d.have ? "sec" : "pri") + '" style="display:inline-block;cursor:pointer;padding:5px 10px;border-radius:8px;margin-top:4px"';
+    if (d.k === "paper") return l.status === "approved" ? "" : "<label " + st + ">" + (d.have ? "📷 重新上傳紙本申請單" : "📷 上傳簽名後的紙本申請單") + '<input type="file" accept="image/*" data-do="ptUp" data-id="' + l.id + '" style="display:none"></label>';
+    if (l.ok && l.ok[d.k]) return "";
+    return "<label " + st + ">＋ 上傳" + (d.k === "rec" ? "補訓紀錄" : "證明文件") + "（圖片或 PDF，可多次補傳）" + '<input type="file" accept="image/*,application/pdf" data-do="ptAtt" data-k="' + d.k + '" data-id="' + l.id + '" style="display:none"></label>';
   }
   function teamName(t) { var x = KC.team(t); return x ? x.name : (t || ""); }
   function mkLine(l, admin) {
@@ -133,11 +140,11 @@ var KCP = (function () {
       return '<div class="nt"><b>' + (isPT(l) ? "第 " + l.n + " 次" + C.noun + "　" : "") + E(l.date) + "</b>　" + E(l.type) + "　" + stBadge(l) + " " + (l.late ? badge("逾期申請", "no") : "") + " " + doneBadge(l) +
         "<br>" + E(l.reason) + (isPT(l) ? '<br><span class="mut">補訓：' + E(mkText(l)) + dealine(l) + "　簽名：" + E(signTxt(l)) + "</span>" : "") +
         (l.note ? '<br><span class="mut">老師備註：' + E(l.note) + "</span>" : "") + extra +
-        (isPT(l) ? docRows(l, false) + mkLine(l, false) + attBlock(l, "docs", /^(公假|傷病假（事先）)/.test(l.type) ? "此假別需附證明文件，可事後補傳" : "診斷／考試等證明，可選擇附上") +
-          (l.mode === "self" ? attBlock(l, "rec", "Strava 紀錄、路線里程、出發前與完成後照片") : l.mode === "other" ? '<div style="margin-top:6px"><b>補訓場次</b> <select data-do="ptMkSet" data-id="' + l.id + '"><option value="">請選擇</option>' + sessOpts(l.mk, l.n) + "</select></div>" : "") : "") +
+        (isPT(l) ? docRows(l, false) + mkLine(l, false) +
+          (l.mode === "other" ? '<div style="margin-top:6px"><b>補訓場次</b> <select data-do="ptMkSet" data-id="' + l.id + '"><option value="">請選擇</option>' + sessOpts(l.mk, l.n) + "</select></div>" : "") : "") +
         '<div class="row">' + (isPT(l) ? '<button class="sm sec" data-do="ptPrint" data-id="' + l.id + '">列印申請單</button>' : "") +
         (isPT(l) && l.img ? '<button class="sm sec" data-do="ptView" data-id="' + l.id + '">看已上傳的申請單</button>' : "") +
-        (isPT(l) && l.status !== "approved" ? '<label class="sm pri" style="display:inline-block;cursor:pointer;padding:6px 10px;border-radius:8px">' + (l.img ? "重新上傳紙本" : "📷 上傳簽名後的紙本申請單") + '<input type="file" accept="image/*" data-do="ptUp" data-id="' + l.id + '" style="display:none"></label>' : "") +
+
         (l.status === "pending" ? '<button class="sm dng" data-do="cancel" data-id="' + l.id + '">撤回</button>' : "") + "</div></div>";
     }).join("") || '<p class="mut">尚無紀錄</p>';
     var nopts = ""; for (var i = 1; i <= C.n; i++) nopts += '<option value="' + i + '"' + (String(d.n || "") === String(i) ? " selected" : "") + ">第 " + i + " 次（" + E(C.req[i - 1]) + "）" + (sessDate(i) ? " " + sessDate(i) : "") + "</option>";
@@ -254,15 +261,51 @@ var KCP = (function () {
       '<div class="card">' + (cards || '<p class="mut">目前沒有請假申請</p>') + "</div>" +
       '<div class="card"><h3>派發到本小隊的補訓學生</h3>' + (inc ? '<div class="scroll"><table><tr><th>學生</th><th>原小隊</th><th>補訓場次</th></tr>' + inc + '</table></div><p class="mut">這些學生會出現在該場次的「點名」名單中，請一併點名。</p>' : '<p class="mut">目前沒有</p>') + "</div>";
   }
+  /* ---------- 教師端（本小隊）／行政端（全部）：學生送出申請或上傳文件時跳出通知，並在「行訓請假審核」分頁顯示數字 ---------- */
+  var NROLE = "";
+  function scopeLv() { var t = NROLE === "teacher" ? myTeam() : ""; return KC.S.leaves.filter(function (l) { if (!isPT(l)) return false; if (!t) return true; var s = KC.student(l.sid); return s && s.team === t; }); }
+  function upSig(l) { return [l.img || "", (l.docs || []).length, (l.rec || []).length, l.proof || ""].join("|"); }
+  function nkey(k) { return "kclv" + k + ":" + KC.id + ":" + NROLE + ":" + (NROLE === "teacher" ? myTeam() : ""); }
+  function ld(k) { try { return JSON.parse(localStorage.getItem(nkey(k)) || "null"); } catch (e) { return null; } }
+  function svm(k, m) { try { localStorage.setItem(nkey(k), JSON.stringify(m)); } catch (e) {} }
+  function curMap() { var m = {}; scopeLv().forEach(function (l) { m[l.id] = upSig(l); }); return m; }
+  function newCount() { var v = ld("v") || {}; return scopeLv().filter(function (l) { return v[l.id] !== upSig(l); }).length; }
+  function whatNew(l, old) {
+    if (old == null) return "送出了新的請假申請";
+    var o = old.split("|"), n = upSig(l).split("|"), a = [];
+    if (n[0] && n[0] !== o[0]) a.push("簽名紙本申請單"); if (+n[1] > +o[1]) a.push("證明文件"); if (+n[2] > +o[2]) a.push("補訓紀錄"); if (n[3] && n[3] !== o[3]) a.push("補訓佐證");
+    return a.length ? "上傳了" + a.join("、") : "";
+  }
+  function toast(html, ctx) {
+    var box = document.getElementById("lvToast"); if (!box) { box = document.createElement("div"); box.id = "lvToast"; box.style.cssText = "position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:90;width:min(94vw,460px);display:flex;flex-direction:column;gap:6px"; document.body.appendChild(box); }
+    var el = document.createElement("div"); el.style.cssText = "background:#1f2a37;color:#fff;border:2px solid #f2c14e;border-radius:12px;padding:10px 12px;box-shadow:0 6px 20px rgba(0,0,0,.35);font-size:15px";
+    el.innerHTML = html + '<div style="margin-top:6px;text-align:right"><button class="sm pri" data-go="1">去查看</button> <button class="sm sec" data-x="1">關閉</button></div>';
+    el.querySelector("[data-go]").onclick = function () { el.remove(); ctx.H.tab({ t: NROLE === "teacher" && ctx.V.lvn ? "lvn" : "leave" }); };
+    el.querySelector("[data-x]").onclick = function () { el.remove(); };
+    box.appendChild(el); setTimeout(function () { if (el.parentNode) el.remove(); }, 20000);
+    try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch (e) {}
+    try { var A = new (window.AudioContext || window.webkitAudioContext)(), o = A.createOscillator(), g = A.createGain(); o.frequency.value = 880; o.connect(g); g.connect(A.destination); g.gain.value = .08; o.start(); o.stop(A.currentTime + .25); } catch (e) {}
+  }
+  function watch(ctx) {
+    if (!KC.isReady) return; var old = ld("t"), cur = curMap();
+    if (!old) { svm("t", cur); if (!ld("v")) svm("v", cur); return; }
+    var msgs = []; scopeLv().forEach(function (l) { var w = whatNew(l, old[l.id]); if (w && old[l.id] !== upSig(l)) { var s = KC.student(l.sid) || { name: "學生" }, t = KC.team(s.team); msgs.push("<b>📎 " + E((t ? t.name + " " : "") + s.name) + "</b> " + E(w) + '<div style="opacity:.8;font-size:13px">第 ' + l.n + " 次" + E(C.noun || "") + "　" + E(l.type) + "</div>"); } });
+    svm("t", cur); msgs.slice(-3).forEach(function (m) { toast(m, ctx); });
+    if (msgs.length) relabel();
+  }
+  function relabel() { try { var b = document.querySelector('nav.tabs button[data-t="leave"]'); if (b) b.textContent = tabLabel(); } catch (e) {} }
+  function tabLabel() { var n = newCount(); return "行訓請假審核" + (n ? "（🔔" + n + "）" : ""); }
   function mount(role, ctx) {
     if (!C) return;
+    NROLE = role;
     if (role === "teacher" && KC.id === "g10") {
       var te = ["lvn", ""]; Object.defineProperty(te, 1, { get: function () { var n = unread(); return "🔔 請假通知" + (n ? "（" + n + "）" : ""); } });
-      ctx.TABS.push(te); ctx.V.lvn = notifView;
+      ctx.TABS.push(te); ctx.V.lvn = function () { var h = notifView(); svm("v", curMap()); setTimeout(relabel, 0); return h; };
     }
     var tb = ctx.TABS.filter(function (x) { return x[0] === "leave"; })[0];
-    if (tb) tb[1] = role === "student" ? "行訓請假" : "行訓請假審核";
-    ctx.V.leave = function () { return role === "student" ? studentView(ctx) : reviewView(ctx, role); };
+    if (tb) { if (role === "student") tb[1] = "行訓請假"; else Object.defineProperty(tb, 1, { get: tabLabel, configurable: true }); }
+    ctx.V.leave = function () { if (role === "student") return studentView(ctx); var h = reviewView(ctx, role); svm("v", curMap()); setTimeout(relabel, 0); return h; };
+    if (role !== "student") setInterval(function () { try { watch(ctx); } catch (e) {} }, 4000);
     var H = ctx.H, find = function (id) { return KC.S.leaves.filter(function (l) { return l.id === id; })[0]; };
     H.ptSubmit = function () {
       var me = ctx.me(), f = readForm();
