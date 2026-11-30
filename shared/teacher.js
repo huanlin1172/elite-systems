@@ -3,7 +3,8 @@
   var E = KC.esc, cfg = KC.cfg, S, tab = "hub", sid = "", tf = "", H = {}, app = document.getElementById("app");
   function $(i) { return document.getElementById(i); }
   function sync() { S = KC.reload(); S.scores = S.scores || []; }
-  var TABS = [["roll", "點名"], ["leave", "請假審核"]].concat(cfg.score ? [["score", "加扣分"]] : []).concat([["notice", "公告"]]);
+  var G10 = KC.id === "g10", PTN = 6;   /* G10：出席率以 6 次行前訓練為分母，請假或缺席一次扣一次 */
+  var TABS = [["roll", G10 ? "行前訓練出缺席統計" : "點名"], ["leave", "請假審核"]].concat(cfg.score ? [["score", "加扣分"]] : []).concat([["notice", "公告"]]);
   var STCLS = { 出席: 0, 遲到: 1, 請假: 2, 缺席: 3 };
 
   function curSess() { return S.sessions.filter(function (x) { return x.id === sid; })[0]; }
@@ -17,12 +18,13 @@
       var st = KC.statusFor(x, stu); if (st) c[st]++; else if (x.date <= today) c.未點++; return { x: x, st: st };
     });
     var n = c.出席 + c.遲到 + c.請假 + c.缺席;
+    if (G10) { var pc = { 請假: 0, 缺席: 0 }; h.forEach(function (r) { if (/^pt\d+$/.test(r.x.id) && pc[r.st] != null) pc[r.st]++; }); var got = Math.max(0, PTN - pc.請假 - pc.缺席); return { c: c, h: h, rate: Math.round(got * 100 / PTN), frac: got + "/" + PTN }; }
     return { c: c, h: h, rate: n ? Math.round((c.出席 + c.遲到) * 100 / n) : null };
   }
   function dtl(stu) {
     var d = hist(stu), cls = { 出席: "ok", 遲到: "wn", 請假: "gr", 缺席: "no" };
     var lv = S.leaves.filter(function (l) { return l.sid === stu.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    return '<tr><td colspan="5" style="background:rgba(0,0,0,.03)"><b>' + E(stu.name) + " 出缺席明細</b>　出席 " + d.c.出席 + "　遲到 " + d.c.遲到 + "　請假 " + d.c.請假 + "　缺席 " + d.c.缺席 + "　未點 " + d.c.未點 + (d.rate == null ? "" : "　出席率 " + d.rate + "%") +
+    return '<tr><td colspan="5" style="background:rgba(0,0,0,.03)"><b>' + E(stu.name) + " 出缺席明細</b>　出席 " + d.c.出席 + "　遲到 " + d.c.遲到 + "　請假 " + d.c.請假 + "　缺席 " + d.c.缺席 + "　未點 " + d.c.未點 + (d.rate == null ? "" : "　出席率 " + d.rate + "%" + (d.frac ? "（" + d.frac + "）" : "")) +
       '<div class="scroll"><table style="margin-top:6px"><tr><th>日期</th><th>場次</th><th>狀態</th><th>備註</th></tr>' + (d.h.map(function (r) {
         var nt = r.st === "請假" ? (lv.filter(function (l) { return l.date === r.x.date; }).map(function (l) { return E(l.type + "：" + (l.reason || "")); }).join("；") || "已核准請假") : "";
         return "<tr><td>" + E(r.x.date) + "</td><td>" + E(r.x.title) + '</td><td><span class="b ' + (cls[r.st] || "gr") + '">' + (r.st || "未點名") + '</span></td><td class="mut">' + nt + "</td></tr>";
@@ -46,7 +48,7 @@
     return '<div class="card"><div class="row"><select id="ss" data-do="pickSess">' + list.map(function (y) { return '<option value="' + y.id + '"' + (y.id === sid ? " selected" : "") + ">" + E(y.date) + " " + E(y.title) + "</option>"; }).join("") + "</select>" +
       (scope() ? '' : '<select id="tf" data-do="pickTeam"><option value="">全部' + cfg.unit + "</option>" + S.teams.map(function (t) { return '<option value="' + t.id + '"' + (t.id === tf ? " selected" : "") + ">" + E(t.name) + "</option>"; }).join("") + "</select>") +
       '<button class="sec" data-do="allIn">未點名者全部出席</button><button class="dng" data-do="clrAll">一鍵取消點名</button></div>' +
-      '<p class="mut">出席 ' + cnt["出席"] + "　遲到 " + cnt["遲到"] + "　請假 " + cnt["請假"] + "　缺席 " + cnt["缺席"] + "　未點 " + cnt[""] + "（已核准請假自動帶入）</p>" +
+      '<p class="mut">出席 ' + cnt["出席"] + "　遲到 " + cnt["遲到"] + "　請假 " + cnt["請假"] + "　缺席 " + cnt["缺席"] + "　未點 " + cnt[""] + "（已核准請假自動帶入）</p>" + (G10 ? '<p class="mut" style="margin-top:0">出席率＝（6 −請假次數 −缺席次數）÷ 6 次行前訓練；遲到算出席，尚未舉行的場次先算出席。</p>' : "") +
       '<div class="scroll"><table><tr><th>班級</th><th>姓名</th><th>' + cfg.unit + "</th><th>狀態</th><th>出缺席統計</th></tr>" + (rows || '<tr><td colspan="5" class="mut">沒有學生</td></tr>') + "</table></div></div>";
   };
   V.leave = function () {
