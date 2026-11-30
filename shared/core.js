@@ -327,12 +327,56 @@
   COUNT.hub = COUNT.home;
   KC.secBadge = function (sid) { var f = SEC[sid]; var n = f ? f() : 0; return n ? '<i class="bdg">' + (n > 99 ? "99+" : n) + "</i>" : ""; };
   KC.secSeen = function (sid) { mark("sec:" + sid); };
+  /* 行政端：分頁全部顯示（換行、不需左右滑動），可拖曳調整順序；順序存在 settings.tabOrder.admin，各台行政電腦同步 */
+  function tabOrd() { var o = (KC.S.settings || {}).tabOrder; return o && o.admin || null; }
   KC.tabs = function (list, cur) {
-    return '<nav class="tabs">' + list.map(function (t) {
+    var adm = BR() === "admin", o = adm && tabOrd();
+    if (o) { var at = function (t, i) { var k = o.indexOf(t[0]); return k < 0 ? o.length + i : k; }; list = list.map(function (t, i) { return [t, at(t, i)]; }).sort(function (a, b) { return a[1] - b[1]; }).map(function (x) { return x[0]; }); }
+    return '<nav class="tabs' + (adm ? ' adm" title="拖曳分頁可調整順序' : "") + '">' + list.map(function (t) {
       var n = 0; try { if (t[0] === cur) { if (t[0] !== "home" && t[0] !== "hub") mark(t[0]); if (t[0] === "leave" && BR() === "student") { var me = KC.bdgMe && KC.bdgMe(); KC.S.leaves.forEach(function (l) { if (l.sid === me) { var m = seenAll(); m["lv:" + l.id] = lvSig(l); try { localStorage.setItem(sk(), JSON.stringify(m)); } catch (e) {} } }); } } else if (COUNT[t[0]]) n = COUNT[t[0]](); } catch (e) {}
       return '<button data-do="tab" data-t="' + t[0] + '"' + (t[0] === cur ? ' class="on"' : "") + ">" + t[1] + (n ? '<i class="bdg">' + (n > 99 ? "99+" : n) + "</i>" : "") + "</button>";
-    }).join("") + "</nav>";
+    }).join("") + "</nav>" + (adm ? '<p class="tabhint">💡 電腦：按住分頁拖曳；手機：長按分頁約半秒再拖曳，即可調整順序。' + (o ? ' <button class="sm sec" data-kctabreset="1">恢復預設順序</button>' : "") + "</p>" : "");
   };
+  KC.tabOrderSave = function (ids) { KC.S.settings = KC.S.settings || {}; var o = Object.assign({}, KC.S.settings.tabOrder || {}); if (ids) o.admin = ids; else delete o.admin; KC.S.settings.tabOrder = o; KC.save(); };
+  (function () {
+    var st = document.createElement("style");
+    st.textContent = ".tabs.adm{flex-wrap:wrap;overflow:visible}.tabs.adm button{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.tabs.adm button.kcdrag{opacity:.85;outline:2px dashed var(--ac);transform:scale(1.06);box-shadow:0 4px 14px rgba(0,0,0,.2);position:relative;z-index:5}.tabs.adm.kcdragging{background:rgba(0,0,0,.03);border-radius:12px}.tabhint{margin:-4px 0 10px;font-size:12px;color:var(--mut,#777)}";
+    document.head.appendChild(st);
+    var drag = null, timer = null, sx = 0, sy = 0, eat = false;
+    function nav() { return drag && drag.parentNode; }
+    function start(b) { drag = b; b.classList.add("kcdrag"); b.parentNode.classList.add("kcdragging"); if (navigator.vibrate) try { navigator.vibrate(15); } catch (e) {} }
+    function move(x, y) {
+      var n = nav(); if (!n) return;
+      drag.style.visibility = "hidden"; var el = document.elementFromPoint(x, y); drag.style.visibility = "";
+      var t = el && el.closest && el.closest(".tabs.adm button"); if (!t || t === drag || t.parentNode !== n) return;
+      var r = t.getBoundingClientRect(), after = (y > r.bottom) || (y >= r.top && x > r.left + r.width / 2);
+      n.insertBefore(drag, after ? t.nextSibling : t);
+    }
+    function end() {
+      clearTimeout(timer); timer = null; if (!drag) return;
+      var n = nav(), ids = [].map.call(n.querySelectorAll("button[data-t]"), function (b) { return b.getAttribute("data-t"); });
+      drag.classList.remove("kcdrag"); n.classList.remove("kcdragging"); drag = null; eat = true; setTimeout(function () { eat = false; }, 400);
+      KC.tabOrderSave(ids);
+    }
+    document.addEventListener("pointerdown", function (e) {
+      var b = e.target.closest && e.target.closest(".tabs.adm button[data-t]"); if (!b || e.button > 0) return;
+      sx = e.clientX; sy = e.clientY; clearTimeout(timer);
+      if (e.pointerType === "mouse") timer = { mouse: b }; else timer = setTimeout(function () { start(b); }, 450);
+    });
+    document.addEventListener("pointermove", function (e) {
+      if (drag) { e.preventDefault(); move(e.clientX, e.clientY); return; }
+      if (!timer) return; var d = Math.abs(e.clientX - sx) + Math.abs(e.clientY - sy);
+      if (timer.mouse) { if (d > 8) { var b = timer.mouse; timer = null; start(b); move(e.clientX, e.clientY); } }
+      else if (d > 10) { clearTimeout(timer); timer = null; }
+    });
+    document.addEventListener("touchmove", function (e) { if (drag) e.preventDefault(); }, { passive: false });
+    document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+    document.addEventListener("contextmenu", function (e) { if (drag || (timer && e.target.closest && e.target.closest(".tabs.adm"))) e.preventDefault(); });
+    document.addEventListener("click", function (e) {
+      if (eat && e.target.closest && e.target.closest(".tabs.adm")) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      var r = e.target.closest && e.target.closest("[data-kctabreset]"); if (r) { KC.tabOrderSave(null); var nb = document.querySelector(".tabs.adm button.on"); if (nb) nb.click(); else location.reload(); }
+    }, true);
+  })();
   (function () { var st = document.createElement("style"); st.textContent = ".bdg{display:inline-flex;align-items:center;gap:3px;background:#d93025;color:#fff;font-style:normal;font-size:12px;font-weight:700;line-height:1;padding:3px 8px 3px 6px;border-radius:99px;margin-left:6px;vertical-align:middle;box-shadow:0 0 0 2px rgba(217,48,37,.25)}.bdg::before{content:\"\\26A0\\FE0E\";font-size:12px}"; document.head.appendChild(st); })();
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href^='#h_']"); if (a) { var sid = a.getAttribute("href").slice(1); mark("sec:" + sid); var b = a.querySelector(".bdg"); if (b) b.remove(); } });
   KC.head = function (role) {

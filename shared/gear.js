@@ -117,7 +117,7 @@ var KCG = (function () {
   function mount(role, ctx) {
     ROLE = role; CTX = ctx;
     var tb = ctx.TABS.filter(function (x) { return x[0] === "gear"; })[0];
-    if (!tb) { var i = ctx.TABS.map(function (x) { return x[0]; }).indexOf(role === "admin" ? "att" : "roll"); ctx.TABS.splice(i + 1, 0, ["gear", "裝備檢核"]); }
+    if (!tb) { var ix = ctx.TABS.map(function (x) { return x[0]; }), i = ix.indexOf(role === "admin" ? "teams" : "roll"); if (role === "admin" && ix.indexOf("crew") >= 0) i = ix.indexOf("crew"); ctx.TABS.splice(i < 0 ? ctx.TABS.length : i + 1, 0, ["gear", "裝備檢核"]); }
     ctx.V.gear = view;
     var H = ctx.H;
     var refresh = function (k) {
