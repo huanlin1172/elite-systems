@@ -71,6 +71,49 @@ var KCP = (function () {
     if (!x && window.KCD && KCD.ensureSessions) { try { KCD.ensureSessions(); } catch (e) {} x = f(); }
     return x ? x.date : "";
   }
+  /* ---------- 補請假：行前訓練被點「缺席」、且尚未有核准假單者 ---------- */
+  function sessOf(n) { sessDate(n); return KC.S.sessions.filter(function (x) { return x.id === "pt" + n || (x.title && x.title.replace(/\s/g, "").indexOf("第" + n + "次") >= 0); })[0]; }
+  function fixSt(l) { return !l ? ["未申請補請假", "no"] : l.status === "rejected" ? ["假單被退回，需重新申請", "no"] : !l.img ? ["已線上申請，待上傳簽名紙本", "wn"] : ["已送出，待行政審核", "wn"]; }
+  function absTodo(teamId, sid) {
+    var out = []; if (!C || !KC.S) return out;
+    for (var n = 1; n <= C.n; n++) {
+      var x = sessOf(n); if (!x) continue; var m = KC.S.att[x.id] || {};
+      Object.keys(m).forEach(function (id) {
+        if (m[id] !== "缺席" || (sid && id !== sid)) return; var st = KC.student(id); if (!st || (teamId && st.team !== teamId)) return;
+        var L = KC.S.leaves.filter(function (l) { return isPT(l) && l.sid === id && +l.n === n; });
+        if (L.some(function (l) { return l.status === "approved"; })) return;
+        var l = L.filter(function (l) { return l.status !== "rejected"; }).pop() || L.pop() || null;
+        out.push({ s: st, n: n, date: x.date, l: l, st: fixSt(l) });
+      });
+    }
+    return out.sort(function (a, b) { return a.n - b.n || String(a.s.team).localeCompare(String(b.s.team)); });
+  }
+  function teamShort(st) { var t = KC.team(st.team); return t ? t.name : ""; }
+  function fixCard(role, list) {
+    if (!list.length) return "";
+    if (role === "student") return '<div class="card" style="border:2px solid #d93025;background:#fff4f2"><h3 style="margin:0 0 6px;color:#b3261e">⚠️ 請完成補請假程序</h3>' + list.map(function (a) {
+      return '<div class="nt">第 ' + a.n + " 次行前訓練" + (a.date ? "（" + E(a.date) + "）" : "") + "你被記為<b>缺席</b>。目前狀態：" + badge(a.st[0], a.st[1]) + ' <button class="sm pri" data-do="ptFix" data-n="' + a.n + '"' + (a.l && a.l.status !== "rejected" ? ' data-id="' + a.l.id + '"' : "") + ">" + (a.l && a.l.status !== "rejected" ? "查看我的假單" : "前往補請假") + "</button></div>";
+    }).join("") + '<p class="mut" style="margin:6px 0 0">缺席會扣出席率。請依「行訓請假」頁的流程線上申請 → 家長、導師簽名 → 上傳紙本 → 行政端核准，並在期限內完成補訓。</p></div>';
+    return '<div class="card" style="border:2px solid #d93025;background:#fff4f2"><h3 style="margin:0 0 6px;color:#b3261e">⚠️ 本小隊待補請假（' + list.length + "）</h3><p class=\"mut\" style=\"margin:0 0 6px\">以下隊員在行前訓練被記為缺席，尚未完成補請假程序，請提醒學生儘快辦理。</p>" +
+      '<div class="scroll"><table><tr><th>隊員</th><th>缺席場次</th><th>補請假狀態</th></tr>' + list.map(function (a) { return "<tr><td>" + E(a.s.name) + "</td><td>第 " + a.n + " 次" + (a.date ? " " + E(a.date) : "") + "</td><td>" + badge(a.st[0], a.st[1]) + "</td></tr>"; }).join("") + "</table></div></div>";
+  }
+  function adminLists() {
+    var tf = lvF.team, A = absTodo(tf), nm = function (st) { return E(teamShort(st)) + " " + E(st.cls || "") + " <b>" + E(st.name) + "</b>"; };
+    var B = KC.S.leaves.filter(function (l) { if (!isPT(l) || l.status !== "approved" || l.done) return false; var st = KC.student(l.sid); return st && (!tf || st.team === tf); })
+      .sort(function (a, b) { return (a.mdate || "9") < (b.mdate || "9") ? -1 : 1; });
+    var today = KC.today();
+    var a = '<details class="card" open style="border-left:4px solid #d93025"><summary style="cursor:pointer"><b>📌 補請假追蹤名單（' + A.length + "）</b></summary>" +
+      '<p class="mut" style="margin:6px 0">行前訓練被點名為「缺席」、尚未完成請假核准的學生。學生端與小隊老師端都會跳出提醒；假單核准後自動從名單移除，該次出缺席改顯示為「請假」。</p>' +
+      (A.length ? '<div class="scroll"><table><tr><th>學生</th><th>缺席場次</th><th>補請假狀態</th><th></th></tr>' + A.map(function (x) { return "<tr><td>" + nm(x.s) + "</td><td>第 " + x.n + " 次" + (x.date ? " " + E(x.date) : "") + "</td><td>" + badge(x.st[0], x.st[1]) + "</td><td>" + (x.l ? '<button class="sm sec" data-do="lvPick" data-id="' + x.l.id + '">看假單</button>' : "") + "</td></tr>"; }).join("") + "</table></div>" : '<p class="mut">目前沒有需要補請假的學生 👍</p>') + "</details>";
+    var b = '<details class="card" open style="border-left:4px solid #e0a21b"><summary style="cursor:pointer"><b>🚴 已完成請假，但未完成補訓名單（' + B.length + "）</b></summary>" +
+      '<p class="mut" style="margin:6px 0">請假已核准、補訓尚未確認完成的學生。確認補訓紀錄無誤後按「確認補訓完成」。</p>' +
+      (B.length ? '<div class="scroll"><table><tr><th>學生</th><th>請假場次</th><th>補訓方式／預計日期</th><th>期限</th><th>狀態</th><th></th></tr>' + B.map(function (l) {
+        var st = KC.student(l.sid), dl = C.selfDays && l.mode === "self" ? addDays(l.date, C.selfDays) : "", over = dl && dl < today;
+        return "<tr><td>" + nm(st) + "</td><td>第 " + l.n + " 次" + (l.date ? " " + E(l.date) : "") + "</td><td>" + E(mkText(l)) + "</td><td" + (over ? ' style="color:#b3261e;font-weight:700"' : "") + ">" + E(dl || "—") + (over ? " 已逾期" : "") + "</td><td>" + doneBadge(l) + ((l.rec || []).length ? " 📎" + l.rec.length : "") +
+          '</td><td style="white-space:nowrap"><button class="sm sec" data-do="lvPick" data-id="' + l.id + '">看假單</button> <button class="sm pri" data-do="ptDone" data-id="' + l.id + '" data-v="1">確認補訓完成</button></td></tr>';
+      }).join("") + "</table></div>" : '<p class="mut">目前沒有未完成補訓的學生 👍</p>') + "</details>";
+    return a + b;
+  }
   function reqDocs(l) {
     var post = /事後/.test(l.type), a = [
       { k: "paper", label: "簽名後的紙本請假申請單（家長、導師" + (l.type === C.leadOnly ? "、帶隊老師" : "") + "簽名）", have: !!l.img, req: true },
@@ -131,7 +174,7 @@ var KCP = (function () {
   function studentView(ctx) {
     var me = ctx.me(), S = KC.S, t = KC.team(me.team);
     var mine = S.leaves.filter(function (l) { return l.sid === me.id; }).reverse();
-    var d = draft;
+    var d = draft, fixH = fixCard("student", absTodo("", me.id));
     var rowsArr = mine.map(function (l) {
       var extra = "";
       if (isPT(l) && l.status === "approved" && l.mode === "self" && !l.done) {
@@ -152,7 +195,7 @@ var KCP = (function () {
       return '<label class="ptr" style="display:block;margin:6px 0"><input type="radio" name="pt_type" value="' + E(x[0]) + '"' + (d.type === x[0] ? " checked" : "") + "> <b>" + E(x[0]) + '</b> <span class="mut">' + E(x[1]) + "</span></label>";
     }).join("");
     var sg = C.signs.map(function (s) { return '<label style="display:block;margin:4px 0"><input type="checkbox" name="pt_sign" value="' + s[0] + '"' + (d["s_" + s[0]] ? " checked" : "") + "> 已取得" + E(s[1]) + "（紙本）</label>"; }).join("");
-    return '<div class="card"><h3>' + E(C.title) + '</h3><p class="mut">' + E(C.sub) + '</p>' +
+    return fixH + '<div class="card"><h3>' + E(C.title) + '</h3><p class="mut">' + E(C.sub) + '</p>' +
       '<div class="row"><span>班級：<b>' + E(me.cls) + "</b></span><span>" + KC.cfg.unit + "：<b>" + (t ? E(t.name) : "—") + "</b></span><span>姓名：<b>" + E(me.name) + "</b></span><span>學號：<b>" + E(me.id) + "</b></span></div>" +
       '<div id="ptf"><div class="row"><label style="margin:0">請假場次 <select id="pt_n"><option value="">請選擇</option>' + nopts + '</select></label></div>' +
       "<label>事由（擇一）</label>" + tp +
@@ -219,6 +262,7 @@ var KCP = (function () {
       '<p class="mut">待審 ' + pend.length + "　已核准 " + ok.length + "（補訓未完成 " + todo.length + "）　已退回 " + rej.length + "。核准後會自動帶入該日點名為「請假」。</p>" +
       (role === "admin" ? '<div class="row"><button class="sec" data-do="ptExport">匯出申請 CSV</button></div>' : "") + "</div>" +
       (role === "admin" && all.some(function (l) { return isPT(l) && l.mode === "other"; }) ? dispatchCard(all) : "") +
+      (role === "admin" ? adminLists() : "") +
       (function () {
         var P = all.filter(isPT).filter(function (l) { var st = KC.student(l.sid) || {}; if (lvF.team && st.team !== lvF.team) return false; return !lvF.st || (lvF.st === "pend" ? l.status === "pending" : lvF.st === "todo" ? l.status === "approved" && !l.done : lvF.st === "ok" ? l.status === "approved" : l.status === "rejected"); });
         var F = [["", "全部"], ["pend", "待審核（" + pend.filter(isPT).length + "）"], ["todo", "補訓未完成（" + todo.length + "）"], ["ok", "已核准"], ["rej", "已退回"]];
@@ -336,9 +380,17 @@ var KCP = (function () {
       ctx.TABS.push(te); ctx.V.lvn = function () { var h = notifView(); svm("v", curMap()); setTimeout(relabel, 0); return h; };
     }
     var tb = ctx.TABS.filter(function (x) { return x[0] === "leave"; })[0];
-    if (tb) { if (role === "student") tb[1] = "行訓請假"; else Object.defineProperty(tb, 1, { get: tabLabel, configurable: true }); }
+    if (tb) { if (role === "student") Object.defineProperty(tb, 1, { get: function () { var n = 0; try { var me = ctx.me(); n = me ? absTodo("", me.id).length : 0; } catch (e) {} return "行訓請假" + (n ? "（⚠️補請假 " + n + "）" : ""); }, configurable: true }); else Object.defineProperty(tb, 1, { get: tabLabel, configurable: true }); }
     ctx.V.leave = function () { if (role === "student") return studentView(ctx); var h = reviewView(ctx, role); svm("v", curMap()); setTimeout(relabel, 0); return h; };
     if (role !== "student") setInterval(function () { try { watch(ctx); } catch (e) {} }, 4000);
+    /* 補請假提醒：學生端首頁、小隊老師首頁與請假通知頁最上方 */
+    if (role !== "admin") {
+      var wrapV = function (k, fn) { var o = ctx.V[k]; if (o) ctx.V[k] = function () { var h = ""; try { h = fn(); } catch (e) {} return h + o.apply(this, arguments); }; };
+      var fixFor = function () { if (role === "student") { var me = ctx.me(); return me ? fixCard("student", absTodo("", me.id)) : ""; } var t = myTeam(); return t ? fixCard("teacher", absTodo(t)) : ""; };
+      wrapV(ctx.V.hub ? "hub" : "home", fixFor);
+      if (role === "teacher") { wrapV("lvn", fixFor); wrapV("roll", fixFor); }
+    }
+    ctx.H.ptFix = function (d) { if (d.id) lvSel = d.id; else { draft = { n: d.n }; lvSel = ""; } ctx.H.tab({ t: "leave" }); setTimeout(function () { var e = document.getElementById(d.id ? "lvDet" : "pt_n"); if (e) e.scrollIntoView({ behavior: "smooth", block: "center" }); }, 80); };
     var H = ctx.H, find = function (id) { return KC.S.leaves.filter(function (l) { return l.id === id; })[0]; };
     H.ptSubmit = function () {
       var me = ctx.me(), f = readForm();

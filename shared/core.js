@@ -268,6 +268,7 @@
   /* 某學生在某場次的狀態：老師點名結果 > 已核准請假 > 未點名 */
   KC.statusFor = function (sess, st) {
     var a = (KC.S.att[sess.id] || {})[st.id];
+    if (a === "缺席" && KC.S.leaves.some(function (l) { return l.sid === st.id && l.status === "approved" && l.kind === "pt" && l.n === KC.sessNo(sess); })) return "請假";   /* 缺席後補請假核准 → 改顯示請假 */
     if (a) return a;
     if (KC.tempLeave(sess.id, st.id)) return "請假";
     if (KC.S.leaves.some(function (l) { return l.sid === st.id && l.status === "approved" && l.kind === "pt" && l.n === KC.sessNo(sess); })) return "請假";
