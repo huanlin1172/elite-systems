@@ -98,14 +98,16 @@ var KCD = (function () {
   }
   function vidList(r, del) {
     var L = (r && r.vids) || [];
-    return L.map(function (v) { return '<div class="row" style="gap:6px;align-items:flex-start"><span>🎬 <a href="' + E(v.url) + '" target="_blank" rel="noopener">' + E(v.title || "觀看影片") + "</a> <small class=\"mut\">" + v.min + " 分鐘　" + E(v.at || "") + "</small>" + (v.note ? "<br><small>備註：" + E(v.note) + "</small>" : "") + "</span>" + (del ? '<button class="sm dng" data-do="dVidDel" data-id="' + E(v.id) + '">刪除</button>' : "") + "</div>"; }).join("");
+    return L.map(function (v) { var u = v.drive ? "https://drive.google.com/file/d/" + encodeURIComponent(v.drive) + "/view" : v.url; return '<div class="row" style="gap:6px;align-items:flex-start"><span>🎬 <a href="' + E(u) + '" target="_blank" rel="noopener">' + E(v.title || "觀看影片") + "</a> <small class=\"mut\">" + (v.drive ? "☁️ 系統雲端　" + (v.size ? (v.size / 1048576).toFixed(1) + " MB　" : "") : "🔗 連結　") + (v.min ? v.min + " 分鐘　" : "") + E(v.at || "") + "</small>" + (v.note ? "<br><small>備註：" + E(v.note) + "</small>" : "") + "</span>" + (del ? '<button class="sm dng" data-do="dVidDel" data-id="' + E(v.id) + '">刪除</button>' : "") + "</div>"; }).join("");
   }
   function infoV(tid) {
     var r = rec("info", tid) || {}, L = r.list || [], left = 5 - L.length;
     return '<div class="card"><h3>每日訓練照片　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練（" + L.length + '/5）</small></h3>' + (L.length ? "<div>" + L.map(function (p) { return phBox(p, "info"); }).join("") + "</div>" : '<p class="mut">尚未上傳</p>') +
       (left > 0 ? '<div class="row"><input type="file" accept="image/*" multiple data-dup="info"><span class="mut">還可上傳 ' + left + " 張</span></div>" : '<p class="mut">已達 5 張上限；刪除後可再上傳。</p>') + "</div>" +
       '<div class="card"><h3>🎬 訓練影片　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練（" + ((r.vids || []).length) + '/3，每支最長 5 分鐘）</small></h3>' + (vidList(r, true) || '<p class="mut">尚未上傳</p>') +
-      ((r.vids || []).length < 3 ? '<p class="mut" style="margin:6px 0">請先把影片上傳到雲端硬碟（Google 雲端硬碟／YouTube 不公開等），將「分享連結」貼在下方（權限需設為「知道連結的人可檢視」）。</p><div class="row"><input id="dvu" placeholder="影片雲端連結（https://…）" style="min-width:200px;flex:1"></div><div class="row"><input id="dvt" placeholder="影片名稱（選填）"><select id="dvm">' + [1, 2, 3, 4, 5].map(function (m) { return '<option value="' + m + '"' + (m === 5 ? " selected" : "") + ">長度 " + m + " 分鐘" + (m === 5 ? "（上限）" : "") + "</option>"; }).join("") + '</select></div><div class="row"><input id="dvn" placeholder="備註（拍攝內容、人物、地點…）" style="min-width:200px;flex:1"><button data-do="dVidAdd">新增影片</button></div>' : '<p class="mut">已達 3 支上限；刪除後可再新增。</p>') + "</div>";
+      ((r.vids || []).length < 3 ? (KC.cloud && KC.cloud.driveOn && KC.cloud.driveOn() ?
+        '<p class="mut" style="margin:6px 0">直接選擇手機裡的影片上傳，會存到系統的雲端硬碟。每支最長 5 分鐘；建議用 720p 拍攝，檔案較小、上傳較快（上傳時請保持此頁開啟）。</p><div class="row"><input id="dvt" placeholder="影片名稱（選填）"><select id="dvm">' + [1, 2, 3, 4, 5].map(function (m) { return '<option value="' + m + '"' + (m === 5 ? " selected" : "") + ">長度 " + m + " 分鐘" + (m === 5 ? "（上限）" : "") + "</option>"; }).join("") + '</select></div><div class="row"><input id="dvn" placeholder="備註（拍攝內容、人物、地點…）" style="min-width:200px;flex:1"></div><div class="row"><label class="pri" style="display:inline-block;cursor:pointer;padding:8px 14px;border-radius:8px">📤 選擇影片並上傳<input type="file" accept="video/*" data-dvup="1" style="display:none"></label><span id="dvprog" class="mut"></span></div>'
+        : '<p class="mut" style="margin:6px 0">⚠️ 行政端尚未啟用系統雲端，暫時無法直接上傳影片。</p>') : '<p class="mut">已達 3 支上限；刪除後可再新增。</p>') + "</div>";
   }
   function adminV(tid) { return ui.adm === "hb" ? hbUpV(tid) : hbkV(tid); }
   /* 行政長：行前訓練後檢核每位小隊員的手冊書寫／繳交狀況，完成後回報小隊老師與行政端 */
@@ -300,7 +302,24 @@ var KCD = (function () {
       r.vids.push({ id: KC.uid(), url: u, title: document.getElementById("dvt").value.trim(), min: m, note: document.getElementById("dvn").value.trim(), at: stamp(), by: ui.role });
       ctx.done();
     };
-    H.dVidDel = function (d) { if (!confirm("刪除這支影片連結？")) return; var r = rec("info", myTid()); if (r) r.vids = (r.vids || []).filter(function (v) { return v.id !== d.id; }); ctx.done(); };
+    H.dVidDel = function (d) { if (!confirm("刪除這支影片？")) return; var r = rec("info", myTid()); if (r) { (r.vids || []).forEach(function (v) { if (v.id === d.id && v.drive && KC.cloud) KC.cloud.driveDel(v.drive); }); r.vids = (r.vids || []).filter(function (v) { return v.id !== d.id; }); } ctx.done(); };
+    var vBusy = false;
+    document.addEventListener("change", function (e) {
+      var t = e.target; if (!t || !t.dataset || !t.dataset.dvup || !t.files || !t.files[0]) return;
+      var f = t.files[0], m = +((document.getElementById("dvm") || {}).value || 5), tid = myTid(), n = sess(); t.value = "";
+      if (vBusy) return alert("上一支影片還在上傳中，請稍候");
+      if (!/^video\//.test(f.type || "video/")) return alert("請選擇影片檔");
+      if (f.size > 1024 * 1048576) return alert("影片超過 1 GB，請改用較低畫質（例如 720p）重新拍攝或裁剪後再上傳");
+      var r0 = rec("info", tid); if (r0 && (r0.vids || []).length >= 3) return alert("每次訓練最多 3 支影片");
+      var title = ((document.getElementById("dvt") || {}).value || "").trim() || f.name, note = ((document.getElementById("dvn") || {}).value || "").trim();
+      var pr = function (x) { var el = document.getElementById("dvprog"); if (el) el.textContent = "上傳中… " + Math.round(x * 100) + "%（" + (f.size / 1048576).toFixed(1) + " MB）"; };
+      vBusy = true; pr(0);
+      KC.cloud.videoUpload(f, "dp|info|" + n + "|" + tid + "|v" + KC.uid(), pr).then(function (o) {
+        vBusy = false; ctx.sync(); var a = KC.S.att["info:" + n] = KC.S.att["info:" + n] || {}, r = a[tid] = a[tid] || {}; r.vids = r.vids || [];
+        r.vids.push({ id: KC.uid(), drive: o.id, title: title, min: m, size: f.size, note: note, at: stamp(), by: ui.role });
+        ctx.done(); alert("影片已上傳到系統雲端");
+      }, function (err) { vBusy = false; var el = document.getElementById("dvprog"); if (el) el.textContent = "⚠️ " + (err && err.message || err); alert("影片上傳失敗：" + (err && err.message || err)); });
+    });
     H.dPhDel = function (d) {
       if (!confirm("刪除這張照片？")) return; var tid = myTid();
       if (d.k === "info") { var r = rec("info", tid); if (r) { (r.list || []).forEach(function (p) { if (p.id === d.id) KCH.del(p.pid); }); r.list = (r.list || []).filter(function (p) { return p.id !== d.id; }); } }

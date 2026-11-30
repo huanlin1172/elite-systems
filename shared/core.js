@@ -164,6 +164,36 @@
       var d = (KC.S.settings || {}).drive; if (!d || !d.url) throw new Error("尚未設定 Google 雲端硬碟檔案庫"); return dget(d, v.drive);
     }); },
     driveTest: function (d) { return dpost(d, { action: "ping" }); },
+    driveOn: function () { return !!drv(); },
+    driveDel: function (fid) { var d = drv(); return d && fid ? dpost(d, { action: "del", id: fid }).catch(function () {}) : Promise.resolve(); },
+    /* 影片：直接傳到 Google 雲端硬碟（Apps Script 建立可續傳上傳，瀏覽器直接 PUT，不經過 Firebase）；
+       失敗且檔案 ≤ 25 MB 時改走一般上傳。完成後設成「知道連結的人可檢視」，回傳 { id }。onProg(0–1) */
+    videoUpload: function (file, pid, onProg) {
+      var d = drv(); if (!d) return Promise.reject(new Error("行政端尚未啟用「上傳檔案改存 Google 雲端硬碟」"));
+      var mime = file.type || "video/mp4", folder = KC.driveFolder(pid) + "影片";
+      var small = function () {
+        if (file.size > 25 * 1048576) throw new Error("影片上傳失敗（網路或權限問題），請稍後再試");
+        return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(file); })
+          .then(function (u) { return dpost(d, { action: "put", pid: pid, folder: folder, data: u }); })
+          .then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || "上傳失敗"); return r.id; });
+      };
+      var big = function () {
+        return dpost(d, { action: "vstart", pid: pid, folder: folder, name: file.name || pid, mime: mime, size: file.size, origin: location.origin }).then(function (r) {
+          if (!r || !r.ok || !r.url) throw new Error((r && r.error) || "無法建立上傳");
+          return new Promise(function (res, rej) {
+            var x = new XMLHttpRequest(); x.open("PUT", r.url, true); x.setRequestHeader("Content-Type", mime);
+            x.upload.onprogress = function (e) { if (e.lengthComputable && onProg) onProg(e.loaded / e.total); };
+            x.onload = function () { try { var j = JSON.parse(x.responseText); if (j.id) return res(j.id); } catch (e) {} rej(new Error("上傳未完成（" + x.status + "）")); };
+            x.onerror = function () { rej(new Error("cors")); };
+            x.send(file);
+          });
+        });
+      };
+      return big().catch(function () { return small(); }).then(function (fid) {
+        if (onProg) onProg(1);
+        return dpost(d, { action: "vdone", id: fid }).then(function () { return { id: fid }; }, function () { return { id: fid }; });
+      });
+    },
     /* 把還存在 Firestore 的舊檔案搬到 Google 雲端硬碟；onStep(已搬, 全部, 失敗) */
     migrate: function (onStep) {
       var d = drv(); if (!d) return Promise.reject(new Error("請先啟用 Google 雲端硬碟檔案庫"));
