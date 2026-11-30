@@ -134,10 +134,41 @@
     }).then(function () { KC.S = build(); KC.isReady = true; });
   }
   KC.ready = CLOUD ? startCloud() : Promise.resolve();
+  /* 檔案（照片、PDF、語音）：設定了「Google 雲端硬碟檔案庫」時，檔案本體存到行政端自己的 Google 雲端硬碟（經 Apps Script），
+     Firestore 的 photos 只留一筆很小的指標 { drive: 檔案 id }；沒設定時照舊整份存在 Firestore。舊檔案（有 data 的）照樣讀得到。 */
+  function drv() { var d = (KC.S.settings || {}).drive; return d && d.on && d.url && d.token ? d : null; }
+  function dpost(d, o) { o.token = d.token; o.act = id; return fetch(d.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o) }).then(function (r) { return r.json(); }); }
+  function dget(d, fid) { return fetch(d.url + (d.url.indexOf("?") < 0 ? "?" : "&") + "id=" + encodeURIComponent(fid) + "&t=" + encodeURIComponent(d.token)).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || "讀取失敗"); return r.data; }); }
   KC.cloud = !CLOUD ? null : {
-    putPhoto: function (pid, data) { return KC.ready.then(function () { return base.collection("photos").doc(enc(pid)).set({ data: data }); }); },
-    delPhoto: function (pid) { return base.collection("photos").doc(enc(pid)).delete(); },
-    getPhoto: function (pid) { return base.collection("photos").doc(enc(pid)).get().then(function (d) { return d.exists ? d.data().data : null; }); }
+    putPhoto: function (pid, data) { return KC.ready.then(function () {
+      var d = drv(), ref = base.collection("photos").doc(enc(pid));
+      if (!d || String(data).indexOf("data:") !== 0) return ref.set({ data: data });
+      return dpost(d, { action: "put", pid: pid, data: data }).then(function (r) {
+        if (!r || !r.ok) throw new Error((r && r.error) || "上傳到 Google 雲端硬碟失敗");
+        return ref.set({ drive: r.id, size: Math.round(String(data).length * .75) });
+      });
+    }); },
+    delPhoto: function (pid) { var ref = base.collection("photos").doc(enc(pid)); return ref.get().then(function (x) { var v = x.exists ? x.data() : {}, d = drv(); if (v.drive && d) dpost(d, { action: "del", id: v.drive }).catch(function () {}); return ref.delete(); }); },
+    getPhoto: function (pid) { return base.collection("photos").doc(enc(pid)).get().then(function (x) {
+      if (!x.exists) return null; var v = x.data(); if (v.data) return v.data; if (!v.drive) return null;
+      var d = (KC.S.settings || {}).drive; if (!d || !d.url) throw new Error("尚未設定 Google 雲端硬碟檔案庫"); return dget(d, v.drive);
+    }); },
+    driveTest: function (d) { return dpost(d, { action: "ping" }); },
+    /* 把還存在 Firestore 的舊檔案搬到 Google 雲端硬碟；onStep(已搬, 全部, 失敗) */
+    migrate: function (onStep) {
+      var d = drv(); if (!d) return Promise.reject(new Error("請先啟用 Google 雲端硬碟檔案庫"));
+      return base.collection("photos").get().then(function (qs) {
+        var todo = []; qs.forEach(function (x) { var v = x.data(); if (v && v.data && String(v.data).indexOf("data:") === 0) todo.push(x); });
+        var done = 0, bad = 0;
+        return todo.reduce(function (p, x) { return p.then(function () {
+          var v = x.data();
+          return dpost(d, { action: "put", pid: x.id.replace(/__/g, "|"), data: v.data }).then(function (r) { if (!r || !r.ok) throw 0; return x.ref.set({ drive: r.id, size: Math.round(v.data.length * .75) }); })
+            .then(function () { done++; }, function () { bad++; }).then(function () { if (onStep) onStep(done, todo.length, bad); });
+        }); }, Promise.resolve()).then(function () { return { done: done, total: todo.length, bad: bad }; });
+      });
+    },
+    countPhotos: function () { return base.collection("photos").get().then(function (qs) { var o = { fs: 0, drive: 0, bytes: 0 }; qs.forEach(function (x) { var v = x.data() || {}; if (v.drive) o.drive++; else if (v.data) { o.fs++; o.bytes += String(v.data).length; } }); return o; }); },
+    isDrive: function (pid) { return base.collection("photos").doc(enc(pid)).get().then(function (x) { return !!(x.exists && x.data().drive); }); }
   };
 
   /* ================= 共用 API ================= */
