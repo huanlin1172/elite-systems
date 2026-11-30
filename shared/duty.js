@@ -5,7 +5,7 @@ var KCD = (function () {
   var E = KC.esc, D = window.G10_CREW;
   if (window.ACT !== "g10" || !D) return { enabled: false };
   var TR = [["2025-12-06", "第1次"], ["2025-12-20", "第2次"], ["2026-01-11", "第3次"], ["2026-03-07", "第4次"], ["2026-03-15", "第5次"], ["2026-03-21", "第6次"]];
-  var RL = [["leader", "🧭 小隊長", "小隊員點名、裝備檢核"], ["vice", "🤝 副小隊長", "小隊員行為表現、特殊狀況記錄"], ["eco", "🌱 環保長", "中午用餐點拍照回報（用餐前、用餐後各一張）"], ["info", "📷 資訊長", "每日訓練照片（5 張）與訓練影片（3 支）上傳"], ["admin", "📋 行政長", "行前訓練單車手冊檢核、正式活動每日手冊資料上傳（主活動 10 天）"]];
+  var RL = [["leader", "🧭 小隊長", "小隊員點名、裝備檢核"], ["vice", "🤝 副小隊長", "小隊員行為表現、特殊狀況記錄"], ["eco", "🌱 環保長", "中午用餐點拍照回報（用餐前、用餐後各一張）"], ["info", "📷 資訊長", "每日訓練照片（5 張）與訓練影片（1～3 支）上傳"], ["admin", "📋 行政長", "行前訓練單車手冊檢核、正式活動每日手冊資料上傳（主活動 10 天）"]];
   var HBK = ["已完成", "未完整", "未繳交"], HCLS = { 已完成: "ok", 未完整: "wn", 未繳交: "no" };
   var BEH = ["優良", "良好", "尚可", "需關注"], BCLS = { 優良: "ok", 良好: "ok", 尚可: "wn", 需關注: "no" };
   var ui = { n: 1, role: "leader", team: "", day: 0, adm: "hbk", hbDay: 1 }, ROLE = "", ctxRef = null;
@@ -104,7 +104,7 @@ var KCD = (function () {
     var r = rec("info", tid) || {}, L = r.list || [], left = 5 - L.length;
     return '<div class="card"><h3>每日訓練照片　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練（" + L.length + '/5）</small></h3>' + (L.length ? "<div>" + L.map(function (p) { return phBox(p, "info"); }).join("") + "</div>" : '<p class="mut">尚未上傳</p>') +
       (left > 0 ? '<div class="row"><input type="file" accept="image/*" multiple data-dup="info"><span class="mut">還可上傳 ' + left + " 張</span></div>" : '<p class="mut">已達 5 張上限；刪除後可再上傳。</p>') + "</div>" +
-      '<div class="card"><h3>🎬 訓練影片　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練（" + ((r.vids || []).length) + '/3，每支最長 5 分鐘）</small></h3>' + (vidList(r, true) || '<p class="mut">尚未上傳</p>') +
+      '<div class="card"><h3>🎬 訓練影片　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練（已上傳 " + ((r.vids || []).length) + ' 支；可上傳 1～3 支，每支最長 5 分鐘，上傳 1 支即完成）</small></h3>' + (vidList(r, true) || '<p class="mut">尚未上傳</p>') +
       ((r.vids || []).length < 3 ? (KC.cloud && KC.cloud.driveOn && KC.cloud.driveOn() ?
         '<p class="mut" style="margin:6px 0">直接選擇手機裡的影片上傳，會存到系統的雲端硬碟。每支最長 5 分鐘；建議用 720p 拍攝，檔案較小、上傳較快（上傳時請保持此頁開啟）。</p><div class="row"><input id="dvt" placeholder="影片名稱（選填）"><select id="dvm">' + [1, 2, 3, 4, 5].map(function (m) { return '<option value="' + m + '"' + (m === 5 ? " selected" : "") + ">長度 " + m + " 分鐘" + (m === 5 ? "（上限）" : "") + "</option>"; }).join("") + '</select></div><div class="row"><input id="dvn" placeholder="備註（拍攝內容、人物、地點…）" style="min-width:200px;flex:1"></div><div class="row"><label class="pri" style="display:inline-block;cursor:pointer;padding:8px 14px;border-radius:8px">📤 選擇影片並上傳<input type="file" accept="video/*" data-dvup="1" style="display:none"></label><span id="dvprog" class="mut"></span></div>'
         : '<p class="mut" style="margin:6px 0">⚠️ 行政端尚未啟用系統雲端，暫時無法直接上傳影片。</p>') : '<p class="mut">已達 3 支上限；刪除後可再新增。</p>') + "</div>";
@@ -145,7 +145,7 @@ var KCD = (function () {
     for (var d = 1; d <= 10; d++) if ((hb["d" + d] || []).length) nh++;
     var gk = A["gear:" + sid] || {}, gdone = !!(gk["T:" + tid] && gk["T:" + tid].done);
     var hk = A["hbk:" + sid] || {}, nk = ms.filter(function (s) { return hk[s.id] && hk[s.id].r; }).length, vn = ((((A["info:" + sid] || {})[tid]) || {}).vids || []).length;
-    return { att: [marked, ms.length], gear: [gdone ? 1 : 0, 1], beh: [nb, ms.length], eco: [ne, 2], info: [inf.length, 5], hbk: [nk, ms.length], vid: [vn, 3], hb: [nh, 10], n: ms.length };
+    return { att: [marked, ms.length], gear: [gdone ? 1 : 0, 1], beh: [nb, ms.length], eco: [ne, 2], info: [inf.length, 5], hbk: [nk, ms.length], vid: [Math.min(vn, 1), 1, vn], hb: [nh, 10], n: ms.length };
   }
   /* 行前訓練任務檢核欄位：[代號, 名稱, 負責幹部] */
   var COLS = [["att", "點名", "leader"], ["gear", "裝備檢核", "leader"], ["beh", "隊員表現", "vice"], ["eco", "午餐場地照", "eco"], ["info", "訓練照片", "info"], ["vid", "訓練影片", "info"], ["hbk", "單車手冊", "admin"]];
@@ -154,6 +154,7 @@ var KCD = (function () {
   function chip(v, label) {
     var st = v[1] && v[0] >= v[1] ? 2 : v[0] > 0 ? 1 : 0, bg = st === 2 ? "#2e9e5b" : st === 1 ? "#e0a21b" : "#d9534f", tx = st === 2 ? "✔" : v[0] + "/" + v[1];
     if (label === "gear") tx = st === 2 ? "✔ 已確認" : "未確認";
+    if (label === "vid") tx = v[2] ? "✔ " + v[2] + " 支" : "未上傳";
     return '<span class="badge" style="background:' + bg + ';color:#fff;white-space:nowrap">' + tx + "</span>";
   }
   function allDone(c) { return COLS.every(function (k) { return c[k[0]][1] && c[k[0]][0] >= c[k[0]][1]; }); }
@@ -174,7 +175,7 @@ var KCD = (function () {
     h += "<h4>🌱 午餐用餐場地照片（環保長：" + E(t.roles.eco || "—") + "）</h4>" + ((eco.before || eco.after) ? ["before", "after"].map(function (k) { return eco[k] ? "<span><b>" + (k === "before" ? "用餐前" : "用餐後") + "</b><br>" + phView(eco[k]) + "</span>" : ""; }).join("") + (eco.note ? '<p class="mut">' + E(eco.note) + "</p>" : "") : '<p class="mut">尚未上傳</p>');
     var vids = (((A["info:" + sid] || {})[tid]) || {}).vids || [];
     h += "<h4>📷 訓練照片（資訊長：" + E(t.roles.info || "—") + "，" + inf.length + "/5）</h4>" + (inf.map(phView).join("") || '<p class="mut">尚未上傳</p>') +
-      "<h4>🎬 訓練影片（資訊長：" + E(t.roles.info || "—") + "，" + vids.length + "/3）</h4>" + (vidList((A["info:" + sid] || {})[tid]) || '<p class="mut">尚未上傳</p>') + "</div>";
+      "<h4>🎬 訓練影片（資訊長：" + E(t.roles.info || "—") + "，" + vids.length + " 支；可上傳 1～3 支，上傳 1 支即完成）</h4>" + (vidList((A["info:" + sid] || {})[tid]) || '<p class="mut">尚未上傳</p>') + "</div>";
     var hk = A["hbk:" + sid] || {}, hg = { 已完成: [], 未完整: [], 未繳交: [], 未檢核: [] };
     ms.forEach(function (s) { var r = hk[s.id] || {}; hg[r.r || "未檢核"].push(s.name + (r.note ? "（" + r.note + "）" : "")); });
     h += '<div class="card"><h4 style="margin:0 0 6px">📒 單車手冊繳交（行政長：' + E(t.roles.admin || "—") + "）" + (hk["T:" + tid] ? ' <span class="badge ok">已回報 ' + E(hk["T:" + tid].at) + "</span>" : ' <span class="badge wn">尚未回報</span>') + "</h4><p>已完成 <b>" + hg.已完成.length + "</b>　未完整 <b>" + hg.未完整.length + "</b>　未繳交 <b>" + hg.未繳交.length + "</b>　未檢核 <b>" + hg.未檢核.length + "</b></p>" +
