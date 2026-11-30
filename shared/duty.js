@@ -64,7 +64,8 @@ var KCD = (function () {
     if (al.indexOf(ui.role) < 0) ui.role = al[0];
     var role = RL.filter(function (r) { return r[0] === ui.role; })[0], body = "";
     var head = '<div class="card"><h3>🎖️ ' + (ROLE === "student" ? "幹部任務" : "小隊幹部入口") + '　<small class="mut">第 ' + t.no + " 小隊</small></h3>" + (ui.role === "admin" ? '<div class="seg" style="margin:6px 0"><button class="' + (ui.adm === "hbk" ? "on s2" : "") + '" data-do="dAdm" data-v="hbk">📒 行前訓練單車手冊</button><button class="' + (ui.adm === "hb" ? "on s2" : "") + '" data-do="dAdm" data-v="hb">📋 10天正式環臺手冊</button></div>' : "") + (ui.role === "admin" && ui.adm === "hb" ? "" : '<p class="mut" style="margin:0">先選擇訓練場次：</p>' + pills()) + rolePills(t) + '<p class="mut" style="margin:6px 0 0"><b>' + role[1] + "</b>：" + role[2] + "</p></div>";
-    return head + ({ leader: leaderV, vice: viceV, eco: ecoV, info: infoV, admin: adminV }[ui.role])(tid, t);
+    var nk = { leader: "att", vice: "beh", eco: "eco", info: "info", admin: ui.adm === "hb" ? "hb" : "hbk" }[ui.role];
+    return head + noteShow(nk, tid, ui.n) + ({ leader: leaderV, vice: viceV, eco: ecoV, info: infoV, admin: adminV }[ui.role])(tid, t);
   }
   function members(tid, sid) { return sid ? KC.sessMembers(tid, sid) : KC.S.students.filter(function (s) { return s.team === tid && s.signup; }); }
   function leaderV(tid, t) {
@@ -229,6 +230,24 @@ var KCD = (function () {
   }
   /* 行政端：行前訓練小隊員手冊繳交統計 */
   CK.hbk = { team: "", n: 0 };
+  /* ---------- 行政端：在各幹部檢核頁直接修改資料、加註（沿用幹部自己的操作畫面） ---------- */
+  var KNAME = { att: ["小隊長", "點名"], beh: ["副小隊長", "隊員行為表現"], hbk: ["行政長", "行前訓練單車手冊檢核"], hb: ["行政長", "10天正式環臺手冊"], info: ["資訊長", "訓練照片／影片"], eco: ["環保長", "午餐場地照"] };
+  function noteKey(k, n) { return "note:" + k + ":" + (k === "hb" ? "main" : "pt" + n); }
+  function noteOf(k, tid, n) { return ((KC.S.att[noteKey(k, n)] || {})[tid]) || null; }
+  function noteShow(k, tid, n) { var o = noteOf(k, tid, n); return o && o.text ? '<div class="card" style="border-left:4px solid #6b5bd2;background:#f6f4ff"><b>📝 行政加註</b>' + (k === "hb" ? "" : "（" + E(TR[n - 1][1]) + "）") + '<div style="margin-top:4px">' + nl(o.text) + '</div><div class="mut" style="font-size:12px">' + E(o.at || "") + "</div></div>" : ""; }
+  function admBlock(k) {
+    var c = CK[k] || {}, n = k === "hb" ? 0 : c.n;
+    if (!c.team) return '<div class="card" style="border:2px dashed #6b5bd2"><b>✏️ 行政修改／加註</b><p class="mut" style="margin:4px 0 0">在上方選擇小隊（或點表格中的小隊名稱）' + (k === "hb" ? "" : "，再選擇場次") + "，即可直接修改" + KNAME[k][0] + "的資料或加註。</p></div>";
+    var t = tinfo(c.team); if (!t) return "";
+    if (k !== "hb" && !n) return '<div class="card" style="border:2px dashed #6b5bd2"><b>✏️ 行政修改／加註：第 ' + t.no + ' 小隊</b><p class="mut" style="margin:4px 0">請選擇要修改的場次：</p><div class="seg" style="flex-wrap:wrap">' + TR.map(function (x, i) { var has = noteOf(k, c.team, i + 1); return '<button data-do="cN2" data-k="' + k + '" data-n="' + (i + 1) + '">' + x[1] + "<br><small>" + E(x[0].slice(5)) + (has && has.text ? " 📝" : "") + "</small></button>"; }).join("") + "</div></div>";
+    ui.team = c.team; if (n) ui.n = n; if (k === "hb" && c.day) ui.hbDay = c.day;
+    var view = { att: function () { return leaderV(c.team, t); }, beh: function () { return viceV(c.team, t); }, hbk: function () { return hbkV(c.team); }, hb: function () { return hbUpV(c.team); }, info: function () { return infoV(c.team); }, eco: function () { return ecoV(c.team); } }[k];
+    var o = noteOf(k, c.team, n) || {};
+    return '<div class="card" style="border:2px solid #6b5bd2;background:#f6f4ff"><h3 style="margin:0">✏️ 行政修改：第 ' + t.no + " 小隊　" + (k === "hb" ? "" : E(TR[n - 1][1]) + "（" + E(TR[n - 1][0]) + "）　") + E(KNAME[k][1]) + '</h3><p class="mut" style="margin:4px 0 0">下方是' + E(KNAME[k][0]) + "（" + E(t.roles[{ att: "leader", beh: "vice", hbk: "admin", hb: "admin", info: "info", eco: "eco" }[k]] || "—") + "）使用的同一個畫面，行政端在這裡修改會直接更新，小隊老師、學生端同步看到。</p></div>" +
+      view() +
+      '<div class="card" style="border-left:4px solid #6b5bd2"><h3 style="margin:0 0 6px">📝 行政加註</h3><p class="mut" style="margin:0 0 6px">加註內容會顯示在' + E(KNAME[k][0]) + "的幹部任務頁與小隊老師的幹部入口（同一小隊、同一場次）。</p>" +
+      '<textarea id="adm_note" placeholder="例：已電話確認、照片補交於 12/10、請小隊長下次提早點名…">' + E(o.text || "") + '</textarea><div class="row"><button class="pri" data-do="dAdmNote" data-k="' + k + '" data-t="' + E(c.team) + '" data-n="' + (n || 0) + '">儲存加註</button>' + (o.text ? '<button class="sec" data-do="dAdmNote" data-k="' + k + '" data-t="' + E(c.team) + '" data-n="' + (n || 0) + '" data-clr="1">清除加註</button><span class="mut">最後更新 ' + E(o.at || "") + "</span>" : "") + "</div></div>";
+  }
   /* 行政端：小隊長行前訓練點名（呈現方式比照行前訓練單车手冊） */
   function attCheck() {
     ensureSessions(); var c = CK.att, ts = ckTeams("att"), ns = c.n ? [c.n] : [1, 2, 3, 4, 5, 6], K = ["出席", "遲到", "請假", "缺席", "未點"];
@@ -318,12 +337,15 @@ var KCD = (function () {
     if (role === "admin") {
       var ia = tabs.map(function (x) { return x[0]; }).indexOf("dreport");
       tabs.splice(ia + 1, 0, ["ck_att", "🧭 小隊長行前訓練點名"], ["ck_beh", "🤝 副小隊長隊員表現"], ["ck_hbk", "📒 行前訓練單車手冊"], ["ck_hb", "📋 10天正式環臺手冊"], ["ck_info", "📷 資訊長檢核"], ["ck_eco", "🌱 環保長檢核"]);
-      ctx.V.ck_att = attCheck; ctx.V.ck_beh = behCheck; ctx.V.ck_hb = hbCheck; ctx.V.ck_hbk = hbkCheck; ctx.V.ck_info = function () { return photoCheck("info"); }; ctx.V.ck_eco = function () { return photoCheck("eco"); };
+      var wrapA = function (k, f) { return function () { return f() + admBlock(k); }; };
+      ctx.V.ck_att = wrapA("att", attCheck); ctx.V.ck_beh = wrapA("beh", behCheck); ctx.V.ck_hb = wrapA("hb", hbCheck); ctx.V.ck_hbk = wrapA("hbk", hbkCheck); ctx.V.ck_info = wrapA("info", function () { return photoCheck("info"); }); ctx.V.ck_eco = wrapA("eco", function () { return photoCheck("eco"); });
     }
     H.cT = function (d, el) { CK[d.k].team = el.value; ctx.render(); };
     H.cD = function (d, el) { CK.hb.day = +el.value; ctx.render(); };
     H.cN2 = function (d) { CK[d.k].n = +d.n; ctx.render(); };
     H.cTeam = function (d, el, ev) { if (ev) ev.preventDefault(); CK[d.k].team = d.t; ctx.render(); };
+    H.dAdmNote = function (d) { var key = noteKey(d.k, +d.n), m = KC.S.att[key] = KC.S.att[key] || {}, el = document.getElementById("adm_note"), v = d.clr ? "" : (el ? el.value.trim() : "");
+      if (d.clr && !confirm("清除這則行政加註？")) return; if (v) m[d.t] = { text: v, at: stamp() }; else delete m[d.t]; ctx.done(); if (!d.clr) alert("已儲存加註"); };
     H.dN = function (d) { ui.n = +d.n; ctx.render(); };
     H.dRole = function (d) { ui.role = d.r; ctx.render(); };
     H.dTeamSel = function (d, el) { ui.team = el.value; ctx.render(); };
