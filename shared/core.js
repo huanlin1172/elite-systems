@@ -137,13 +137,23 @@
   /* 檔案（照片、PDF、語音）：設定了「Google 雲端硬碟檔案庫」時，檔案本體存到行政端自己的 Google 雲端硬碟（經 Apps Script），
      Firestore 的 photos 只留一筆很小的指標 { drive: 檔案 id }；沒設定時照舊整份存在 Firestore。舊檔案（有 data 的）照樣讀得到。 */
   function drv() { var d = (KC.S.settings || {}).drive; return d && d.on && d.url && d.token ? d : null; }
-  function dpost(d, o) { o.token = d.token; o.act = id; return fetch(d.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o) }).then(function (r) { return r.json(); }); }
+  /* 雲端硬碟資料夾名稱：活動（例：G10單車環臺）/ 年段＋項目（例：G10單車環保長） */
+  var DTOP = { g7: ["G7", "G7"], g8a: ["G8a", "G8a"], g8b: ["G8b", "G8b"], g9: ["G9教育旅行", "G9教育旅行"], g10: ["G10單車環臺", "G10單車"] };
+  function dtop() { return (DTOP[id] || [String(cfg.name || id).replace(/\s+/g, "")])[0]; }
+  KC.driveFolder = function (pid) {
+    var a = String(pid).split("|"), k = a[0], pre = (DTOP[id] || [0, id.toUpperCase()])[1];
+    var M = { hb: "行政長手冊", pa: "補訓申請文件", lv: "請假證明", g: "活動花絮", f: "檔案區", chat: "CALL OUT照片語音", clue: "限時任務題目圖", ref: "題庫圖片", clueImg: "題庫圖片", introImg: "題庫圖片", tipImg: "題庫圖片", afterImg: "題庫圖片" };
+    var name = k === "dp" ? ({ eco: "環保長", info: "資訊長" }[a[1]] || "幹部" + a[1]) : M[k] || (a.length >= 3 ? "闖關上傳" : "其他");
+    return pre + name;
+  };
+  KC.driveTop = dtop;
+  function dpost(d, o) { o.token = d.token; o.act = id; o.top = dtop(); return fetch(d.url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o) }).then(function (r) { return r.json(); }); }
   function dget(d, fid) { return fetch(d.url + (d.url.indexOf("?") < 0 ? "?" : "&") + "id=" + encodeURIComponent(fid) + "&t=" + encodeURIComponent(d.token)).then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) throw new Error(r.error || "讀取失敗"); return r.data; }); }
   KC.cloud = !CLOUD ? null : {
     putPhoto: function (pid, data) { return KC.ready.then(function () {
       var d = drv(), ref = base.collection("photos").doc(enc(pid));
       if (!d || String(data).indexOf("data:") !== 0) return ref.set({ data: data });
-      return dpost(d, { action: "put", pid: pid, data: data }).then(function (r) {
+      return dpost(d, { action: "put", pid: pid, folder: KC.driveFolder(pid), data: data }).then(function (r) {
         if (!r || !r.ok) throw new Error((r && r.error) || "上傳到 Google 雲端硬碟失敗");
         return ref.set({ drive: r.id, size: Math.round(String(data).length * .75) });
       });
@@ -162,7 +172,7 @@
         var done = 0, bad = 0;
         return todo.reduce(function (p, x) { return p.then(function () {
           var v = x.data();
-          return dpost(d, { action: "put", pid: x.id.replace(/__/g, "|"), data: v.data }).then(function (r) { if (!r || !r.ok) throw 0; return x.ref.set({ drive: r.id, size: Math.round(v.data.length * .75) }); })
+          var pid0 = x.id.replace(/__/g, "|"); return dpost(d, { action: "put", pid: pid0, folder: KC.driveFolder(pid0), data: v.data }).then(function (r) { if (!r || !r.ok) throw 0; return x.ref.set({ drive: r.id, size: Math.round(v.data.length * .75) }); })
             .then(function () { done++; }, function () { bad++; }).then(function () { if (onStep) onStep(done, todo.length, bad); });
         }); }, Promise.resolve()).then(function () { return { done: done, total: todo.length, bad: bad }; });
       });
