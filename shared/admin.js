@@ -7,7 +7,7 @@
   function sync() { S = KC.reload(); S.scores = S.scores || []; }
 
   var TABS = [["home", "總覽"], ["roster", "學員名單"], ["signup", "報名管理"], ["teams", cfg.unit + "管理"], ["leave", "請假審核"]]
-    .concat(cfg.score ? [["score", "加扣分與成績"]] : []).concat([["notice", "公告"], ["sys", "系統設定"]]);
+    .concat(cfg.score ? [["score", "加扣分與成績"]] : []).concat(KC.id === "g10" ? [] : [["notice", "公告"]]).concat([["sys", "系統設定"]]);   /* G10：公告改在首頁「訊息公告」發布 */
 
   var G10 = KC.id === "g10", tlS = "", tlQ = "", ATTN = G10 ? "行前訓練管理" : "活動點名";
   function pendingLeaves() { return S.leaves.filter(function (l) { return l.status === "pending" && (!G10 || l.img); }); }
