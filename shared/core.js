@@ -165,6 +165,10 @@
     }); },
     driveTest: function (d) { return dpost(d, { action: "ping" }); },
     driveOn: function () { return !!drv(); },
+    /* 系統還原點：整份資料存成 JSON 檔到雲端硬碟「…系統還原點」資料夾（沿用既有 put／GET，不需改 Apps Script） */
+    rpPut: function (json, name) { var d = drv(); if (!d) return Promise.reject(new Error("請先到「☁️ 雲端備份」啟用「上傳檔案改存 Google 雲端硬碟」")); var b64 = btoa(unescape(encodeURIComponent(json)));
+      return dpost(d, { action: "put", pid: name, folder: dtop().replace(/環臺$|教育旅行$/, "") + "系統還原點", data: "data:application/json;base64," + b64 }).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || "寫入雲端硬碟失敗"); return { id: r.id, size: json.length }; }); },
+    rpGet: function (fid) { var d = drv(); if (!d) return Promise.reject(new Error("尚未啟用 Google 雲端硬碟")); return dget(d, fid).then(function (u) { var m = /^data:[^;]*;base64,(.*)$/.exec(u || ""); if (!m) throw new Error("還原點檔案格式不正確"); return decodeURIComponent(escape(atob(m[1]))); }); },
     driveDel: function (fid) { var d = drv(); return d && fid ? dpost(d, { action: "del", id: fid }).catch(function () {}) : Promise.resolve(); },
     /* 影片：直接傳到 Google 雲端硬碟（Apps Script 建立可續傳上傳，瀏覽器直接 PUT，不經過 Firebase）；
        失敗且檔案 ≤ 25 MB 時改走一般上傳。完成後設成「知道連結的人可檢視」，回傳 { id }。onProg(0–1) */
