@@ -35,10 +35,15 @@ var KCG = (function () {
   function ZI(k) { var r; ZONES.forEach(function (z) { z.items.forEach(function (i) { if (i[0] === k) r = z; }); }); return r; }
   function who(s) { var t = KC.team(s.team); return E(s.name) + KC.mkTag(ui.sess, s.id) + (!scope() && t ? '<small class="mut">（' + E(t.name.replace(/\s+/g, "").replace("小隊", "隊")) + "）</small>" : ""); }
 
+  /* 本次訓練已完成請假（假單已核准）的隊員 */
+  function onLeave(s) {
+    var x = KC.S.sessions.filter(function (y) { return y.id === ui.sess; })[0]; if (!x) return false;
+    return KC.S.leaves.some(function (l) { return l.sid === s.id && l.status === "approved" && (l.kind === "pt" ? +l.n === KC.sessNo(x) : false); }) || (KC.approvedLeave ? !!KC.approvedLeave(s.id, x.date) : false);
+  }
   function itemCard(z, it, ss) {
     var k = it[0], bad = ss.filter(function (s) { return missOf(ui.sess, s.id).indexOf(k) >= 0; }).length;
     return '<div class="card gitem" id="gi_' + k + '"><div class="gih"><b>' + E(it[1]) + '</b> <span class="mut">' + z.name + '</span><span class="gp">' + (bad ? '<span class="badge no">未帶 ' + bad + "</span>" : '<span class="badge ok">全員備齊</span>') + '</span>' + (bad ? '<button class="sm sec" data-do="gItemClr" data-k="' + k + '">清除未帶</button>' : "") + '</div><div class="gm">' +
-      ss.map(function (s) { var on = missOf(ui.sess, s.id).indexOf(k) >= 0; return '<button class="gi' + (on ? " bad" : "") + '" data-do="gk" data-s="' + E(s.id) + '" data-k="' + k + '">' + (on ? "✖ " : "") + E(s.name) + "</button>"; }).join("") + "</div></div>";
+      ss.map(function (s) { var on = missOf(ui.sess, s.id).indexOf(k) >= 0, lv = onLeave(s); return '<button class="gi' + (on ? " bad" : "") + (lv ? " lv" : "") + '" data-do="gk" data-s="' + E(s.id) + '" data-k="' + k + '"' + (lv ? ' title="本次已請假（假單已核准）"' : "") + ">" + (on ? "✖ " : "") + E(s.name) + (lv ? '<small class="glv">已請假</small>' : "") + "</button>"; }).join("") + "</div></div>";
   }
   /* 本次訓練：各品項未帶名單與人數 ＋ 各次訓練統計表 */
   function tShort(s) { var t = KC.team(s.team); return t ? t.name.replace(/\s+/g, "").replace("小隊", "隊") : "未編組"; }
@@ -64,7 +69,7 @@ var KCG = (function () {
     return h;
   }
   var css = document.createElement("style");
-  css.textContent = ".gih{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}.gp{margin-left:auto}.gm{display:flex;flex-wrap:wrap;gap:6px}.gi{border:1px solid var(--line);background:#fff;color:inherit;border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:34px}.gi.bad{background:#d9534f;border-color:#d9534f;color:#fff}" +
+  css.textContent = ".gi.lv{background:#eef1f5;color:#6b7280;border-style:dashed}.glv{display:inline-block;margin-left:4px;font-size:11px;background:#6b7280;color:#fff;border-radius:99px;padding:0 6px;vertical-align:1px}.gih{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}.gp{margin-left:auto}.gm{display:flex;flex-wrap:wrap;gap:6px}.gi{border:1px solid var(--line);background:#fff;color:inherit;border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:34px}.gi.bad{background:#d9534f;border-color:#d9534f;color:#fff}" +
     ".gn{width:100%;box-sizing:border-box}.gchip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:5px 12px;margin:2px;cursor:pointer;background:#fff;font-size:14px}.gchip.on{background:#333;color:#fff;border-color:#333}";
   document.head.appendChild(css);
 

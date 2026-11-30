@@ -61,7 +61,7 @@ var KCP = (function () {
   var C = CONF[KC.id];
   var draft = {};
 
-  function addDays(d, n) { var x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }
+  function addDays(d, n) { if (!d || isNaN(new Date(d + "T00:00:00"))) return ""; var x = new Date(d + "T00:00:00"); x.setDate(x.getDate() + n); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); }
   function badge(t, c) { return '<span class="b ' + c + '">' + E(t) + "</span>"; }
   function isPT(l) { return l.kind === "pt"; }
   function stBadge(l) { return l.status === "approved" ? badge("已核准・請假完成", "ok") : l.status === "rejected" ? badge("已退回", "no") : isPT(l) && !l.img ? badge("待上傳簽名紙本", "no") : badge("待行政審核", "wn"); }
@@ -132,7 +132,7 @@ var KCP = (function () {
     var me = ctx.me(), S = KC.S, t = KC.team(me.team);
     var mine = S.leaves.filter(function (l) { return l.sid === me.id; }).reverse();
     var d = draft;
-    var rows = mine.map(function (l) {
+    var rowsArr = mine.map(function (l) {
       var extra = "";
       if (isPT(l) && l.status === "approved" && l.mode === "self" && !l.done) {
         extra = '<div class="row"><input id="pf_' + l.id + '" placeholder="' + E(C.proofLabel) + '" value="' + E(l.proof || "") + '" style="flex:1;min-width:180px"><button class="sm pri" data-do="ptProof" data-id="' + l.id + '">送出補訓佐證</button></div>';
@@ -146,7 +146,7 @@ var KCP = (function () {
         (isPT(l) && l.img ? '<button class="sm sec" data-do="ptView" data-id="' + l.id + '">看已上傳的申請單</button>' : "") +
 
         (l.status === "pending" ? '<button class="sm dng" data-do="cancel" data-id="' + l.id + '">撤回</button>' : "") + "</div></div>";
-    }).join("") || '<p class="mut">尚無紀錄</p>';
+    });
     var nopts = ""; for (var i = 1; i <= C.n; i++) nopts += '<option value="' + i + '"' + (String(d.n || "") === String(i) ? " selected" : "") + ">第 " + i + " 次（" + E(C.req[i - 1]) + "）" + (sessDate(i) ? " " + sessDate(i) : "") + "</option>";
     var tp = C.types.map(function (x) {
       return '<label class="ptr" style="display:block;margin:6px 0"><input type="radio" name="pt_type" value="' + E(x[0]) + '"' + (d.type === x[0] ? " checked" : "") + "> <b>" + E(x[0]) + '</b> <span class="mut">' + E(x[1]) + "</span></label>";
@@ -165,7 +165,10 @@ var KCP = (function () {
       "<label>簽名確認</label>" + sg + "</div>" +
       '<h4>請假規定說明</h4><ol class="mut" style="margin:4px 0 8px 18px;padding:0">' + C.rules.map(function (r) { return "<li>" + E(r) + "</li>"; }).join("") + "</ol>" +
       '<div class="row"><button class="pri" data-do="ptSubmit">送出申請</button></div></div>' +
-      '<div class="card"><h3>我的申請紀錄</h3>' + rows + "</div>";
+      '<div class="card"><h3>我的申請紀錄</h3><p class="mut" style="margin:0 0 4px">依行前訓練場次排列，點假單可查看內容並上傳應繳文件。</p>' + lvSum(mine.filter(isPT)) + "</div>" +
+      lvGrid(mine.filter(isPT), { unit: "張假單", none: "未請假", label: function (l) { return "<b>" + E(String(l.type).replace(/（.*）/, "")) + "</b><small>" + E(l.reason || "") + "</small>"; } }) +
+      (function () { var i = mine.map(function (l) { return l.id; }).indexOf(lvSel); return i >= 0 ? '<div class="card" id="lvDet" style="border:2px solid ' + lvCol(mine[i]) + '"><div class="row" style="justify-content:space-between"><b>假單內容</b><button class="sm sec" data-do="lvPick" data-id="">收合</button></div>' + rowsArr[i] + "</div>" : ""; })() +
+      (mine.filter(function (l) { return !isPT(l); }).length ? '<div class="card"><h3>其他請假紀錄</h3>' + mine.map(function (l, i) { return isPT(l) ? "" : rowsArr[i]; }).join("") + "</div>" : "");
   }
 
   function readForm() {
@@ -215,9 +218,16 @@ var KCP = (function () {
     return '<div class="card"><h3>' + E(C.noun) + "請假及補訓申請審核</h3>" +
       '<p class="mut">待審 ' + pend.length + "　已核准 " + ok.length + "（補訓未完成 " + todo.length + "）　已退回 " + rej.length + "。核准後會自動帶入該日點名為「請假」。</p>" +
       (role === "admin" ? '<div class="row"><button class="sec" data-do="ptExport">匯出申請 CSV</button></div>' : "") + "</div>" +
-      (role === "admin" && all.some(function (l) { return isPT(l) && l.mode === "other"; }) ? dispatchCard(all) : "") + '<div class="card"><h3>待審（' + pend.length + "）</h3>" + (pend.map(function (l) { return card(l, true); }).join("") || '<p class="mut">沒有待審項目</p>') + "</div>" +
-      '<div class="card"><h3>補訓追蹤（已核准、尚未完成 ' + todo.length + "）</h3>" + (todo.map(function (l) { return card(l, false); }).join("") || '<p class="mut">沒有待追蹤項目</p>') + "</div>" +
-      '<div class="card"><h3>其他紀錄</h3>' + (ok.filter(function (l) { return !isPT(l) || l.done; }).concat(rej).map(function (l) { return card(l, false); }).join("") || '<p class="mut">尚無紀錄</p>') + "</div>";
+      (role === "admin" && all.some(function (l) { return isPT(l) && l.mode === "other"; }) ? dispatchCard(all) : "") +
+      (function () {
+        var P = all.filter(isPT).filter(function (l) { var st = KC.student(l.sid) || {}; if (lvF.team && st.team !== lvF.team) return false; return !lvF.st || (lvF.st === "pend" ? l.status === "pending" : lvF.st === "todo" ? l.status === "approved" && !l.done : lvF.st === "ok" ? l.status === "approved" : l.status === "rejected"); });
+        var F = [["", "全部"], ["pend", "待審核（" + pend.filter(isPT).length + "）"], ["todo", "補訓未完成（" + todo.length + "）"], ["ok", "已核准"], ["rej", "已退回"]];
+        var sel = all.filter(function (l) { return l.id === lvSel; })[0];
+        return '<div class="card"><div class="row"><select data-do="lvTeam"><option value="">全部' + E(KC.cfg.unit || "小隊") + "</option>" + KC.S.teams.map(function (t) { return '<option value="' + t.id + '"' + (lvF.team === t.id ? " selected" : "") + ">" + E(t.name) + "</option>"; }).join("") + '</select></div><div class="seg" style="margin-top:6px;flex-wrap:wrap">' + F.map(function (f) { return '<button class="' + (lvF.st === f[0] ? "on s2" : "") + '" data-do="lvSt" data-v="' + f[0] + '">' + f[1] + "</button>"; }).join("") + "</div>" + lvSum(P) + "</div>" +
+          lvGrid(P, { label: function (l) { var st = KC.student(l.sid) || { name: l.sid }, t = KC.team(st.team); return "<b>" + E(st.name) + "</b><small>" + E(t ? t.name.replace(/\s+/g, "").replace("小隊", "隊") : "") + "・" + E(String(l.type).replace(/（.*）/, "")) + "</small>"; } }) +
+          (sel ? '<div id="lvDet"><div class="row" style="justify-content:flex-end"><button class="sm sec" data-do="lvPick" data-id="">收合</button></div>' + card(sel, true) + "</div>" : '<div class="card"><p class="mut">點上方假單可查看內容、核准或退回。</p></div>') +
+          (all.filter(function (l) { return !isPT(l); }).length ? '<div class="card"><h3>其他請假</h3>' + all.filter(function (l) { return !isPT(l); }).map(function (l) { return card(l, true); }).join("") + "</div>" : "");
+      })();
   }
 
   /* ---------- 列印申請單 ---------- */
@@ -245,20 +255,28 @@ var KCP = (function () {
   function seenMap() { try { return JSON.parse(localStorage.getItem(seenKey()) || "{}"); } catch (e) { return {}; } }
   function teamLeaves() { var t = myTeam(); return KC.S.leaves.filter(function (l) { if (!isPT(l)) return false; var s = KC.student(l.sid); return s && s.team === t; }).sort(function (a, b) { return (a.at || "") < (b.at || "") ? 1 : -1; }); }
   function unread() { var m = seenMap(); return teamLeaves().filter(function (l) { return m[l.id] !== sig(l); }).length; }
-  var lvSel = "";
+  var lvSel = "", lvF = { team: "", st: "" };
+  function lvCol(l) { return l.status === "approved" ? "#2e9e5b" : l.status === "rejected" ? "#d9534f" : "#e0a21b"; }
+  function lvSt(l) { return l.status === "approved" ? (l.done ? "已核准・補訓完成" : "已核准") : l.status === "rejected" ? "已退回" : !l.img ? "待上傳紙本" : "待審核"; }
+  /* 依行前訓練場次分欄：L＝假單、o.label(l)＝色塊上的名字、o.isNew(l)＝是否標「新」、o.none＝沒有假單時的文字 */
+  function lvGrid(L, o) {
+    var h = ""; for (var n = 1; n <= C.n; n++) {
+      var ls = L.filter(function (l) { return +l.n === n; }), d = sessDate(n);
+      h += '<div class="lvc"><div class="lvh"><b>第 ' + n + " 次" + E(C.noun) + "</b><small>" + E(d || "") + "</small><span>" + (ls.length ? ls.length + " " + (o.unit || "人請假") : o.none || "無人請假") + "</span></div>" +
+        (ls.map(function (l) {
+          return '<button class="lvp' + (lvSel === l.id ? " on" : "") + '" style="border-left-color:' + lvCol(l) + '" data-do="lvPick" data-id="' + l.id + '">' + (o.isNew && o.isNew(l) ? '<i class="lvnew">新</i>' : "") + o.label(l) + '<em style="background:' + lvCol(l) + '">' + lvSt(l) + "</em></button>";
+        }).join("") || '<p class="mut" style="margin:6px 0 0;text-align:center">—</p>') + "</div>";
+    }
+    return '<div class="lvg">' + h + "</div>";
+  }
+  function lvSum(L) {
+    var t = { a: 0, p: 0, r: 0 }; L.forEach(function (l) { if (l.status === "approved") t.a++; else if (l.status === "rejected") t.r++; else t.p++; });
+    return '<p style="margin:0">共 <b>' + L.length + '</b> 張假單　<span style="color:#2e9e5b">● 已核准 ' + t.a + '</span>　<span style="color:#b07a00">● 待審核／待上傳 ' + t.p + '</span>　<span style="color:#d9534f">● 已退回 ' + t.r + "</span></p>";
+  }
   function notifView() {
     var m = seenMap(), L = teamLeaves();
-    var col = function (l) { return l.status === "approved" ? "#2e9e5b" : l.status === "rejected" ? "#d9534f" : "#e0a21b"; };
-    var stTxt = function (l) { return l.status === "approved" ? "已核准" : l.status === "rejected" ? "已退回" : !l.img ? "待上傳紙本" : "待審核"; };
-    var sess = []; for (var i = 1; i <= C.n; i++) sess.push(i);
-    var grid = sess.map(function (n) {
-      var ls = L.filter(function (l) { return +l.n === n; }), d = sessDate(n);
-      return '<div class="lvc"><div class="lvh"><b>第 ' + n + " 次" + E(C.noun) + "</b><small>" + E(d || "") + "</small><span>" + (ls.length ? ls.length + " 人請假" : "無人請假") + "</span></div>" +
-        (ls.map(function (l) {
-          var s = KC.student(l.sid) || { name: l.sid }, isNew = m[l.id] !== sig(l);
-          return '<button class="lvp' + (lvSel === l.id ? " on" : "") + '" style="border-left-color:' + col(l) + '" data-do="lvPick" data-id="' + l.id + '">' + (isNew ? '<i class="lvnew">新</i>' : "") + "<b>" + E(s.name) + "</b><small>" + E(String(l.type).replace(/（.*）/, "")) + '</small><em style="background:' + col(l) + '">' + stTxt(l) + "</em></button>";
-        }).join("") || '<p class="mut" style="margin:6px 0 0;text-align:center">—</p>') + "</div>";
-    }).join("");
+    var grid = lvGrid(L, { label: function (l) { var s = KC.student(l.sid) || { name: l.sid }; return "<b>" + E(s.name) + "</b><small>" + E(String(l.type).replace(/（.*）/, "")) + "</small>"; }, isNew: function (l) { return m[l.id] !== sig(l); } });
+    var col = lvCol;
     var sel = L.filter(function (l) { return l.id === lvSel; })[0], det = "";
     if (sel) {
       var s = KC.student(sel.sid) || { name: sel.sid, cls: "" };
@@ -267,10 +285,9 @@ var KCP = (function () {
         docRows(sel, false) + mkLine(sel, false) + (sel.note ? '<p class="mut">行政備註：' + E(sel.note) + "</p>" : "") + '<p class="mut">申請時間：' + E((sel.at || "").replace("T", " ").slice(0, 16)) + "</p></div>";
     }
     var m2 = {}; L.forEach(function (l) { m2[l.id] = sig(l); }); try { localStorage.setItem(seenKey(), JSON.stringify(m2)); } catch (e) {}
-    var tot = { a: 0, p: 0, r: 0 }; L.forEach(function (l) { if (l.status === "approved") tot.a++; else if (l.status === "rejected") tot.r++; else tot.p++; });
     return '<div class="card"><h3>🔔 本小隊請假總覽</h3><p class="mut" style="margin:0 0 6px">依行前訓練場次排列；點隊員名字可看假單內容與應繳文件。核准由行政端執行，核准後該次點名會自動轉為「請假」。</p>' +
-      '<p style="margin:0">共 <b>' + L.length + '</b> 張假單　<span style="color:#2e9e5b">● 已核准 ' + tot.a + '</span>　<span style="color:#b07a00">● 待審核／待上傳 ' + tot.p + '</span>　<span style="color:#d9534f">● 已退回 ' + tot.r + "</span>　<i class=\"lvnew\" style=\"position:static\">新</i> ＝有新資料</p></div>" +
-      '<div class="lvg">' + grid + "</div>" + det;
+      lvSum(L) + '<p class="mut" style="margin:4px 0 0"><i class="lvnew" style="position:static">新</i> ＝有新資料</p></div>' +
+      grid + det;
   }
   /* ---------- 教師端（本小隊）／行政端（全部）：學生送出申請或上傳文件時跳出通知，並在「行訓請假審核」分頁顯示數字 ---------- */
   var NROLE = "";
@@ -301,7 +318,7 @@ var KCP = (function () {
     if (!KC.isReady) return; var old = ld("t"), cur = curMap();
     if (!old) { svm("t", cur); if (!ld("v")) svm("v", cur); return; }
     var msgs = []; scopeLv().forEach(function (l) { var w = whatNew(l, old[l.id]); if (w && old[l.id] !== upSig(l)) { var s = KC.student(l.sid) || { name: "學生" }, t = KC.team(s.team); msgs.push("<b>📎 " + E((t ? t.name + " " : "") + s.name) + "</b> " + E(w) + '<div style="opacity:.8;font-size:13px">第 ' + l.n + " 次" + E(C.noun || "") + "　" + E(l.type) + "</div>"); } });
-    svm("t", cur); msgs.slice(-3).forEach(function (m) { toast(m, ctx); });
+    svm("t", cur); if (msgs.length === 1) toast(msgs[0], ctx); else if (msgs.length) toast("<b>🔔 有 " + msgs.length + " 筆新的請假更新</b>" + msgs.slice(0, 5).map(function (m) { return '<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.2)">' + m + "</div>"; }).join("") + (msgs.length > 5 ? '<div style="opacity:.8">…還有 ' + (msgs.length - 5) + " 筆</div>" : ""), ctx);
     if (msgs.length) relabel();
   }
   function relabel() { try { var b = document.querySelector('nav.tabs button[data-t="leave"]'); if (b) b.textContent = tabLabel(); } catch (e) {} }
@@ -309,10 +326,13 @@ var KCP = (function () {
   function mount(role, ctx) {
     if (!C) return;
     NROLE = role;
-    if (role === "teacher" && KC.id === "g10") {
-      var te = ["lvn", ""]; Object.defineProperty(te, 1, { get: function () { var n = unread(); return "🔔 請假通知" + (n ? "（" + n + "）" : ""); } });
       if (!document.getElementById("lvCss")) { var cs = document.createElement("style"); cs.id = "lvCss"; cs.textContent = ".lvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}.lvc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.lvh{display:flex;flex-direction:column;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}.lvh small{opacity:.65}.lvh span{font-size:12px;margin-top:2px}.lvp{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line);border-left:6px solid #ccc;border-radius:8px;background:#fafafa;padding:6px 8px;margin:4px 0;cursor:pointer;position:relative;font-size:14px}.lvp small{opacity:.7;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lvp em{font-style:normal;color:#fff;border-radius:99px;padding:1px 7px;font-size:12px;white-space:nowrap}.lvp.on{outline:2px solid var(--ac,#1b6f8c)}.lvnew{position:absolute;top:-7px;right:-4px;background:#d9534f;color:#fff;font-style:normal;font-size:11px;border-radius:99px;padding:0 6px}"; document.head.appendChild(cs); }
       ctx.H.lvPick = function (d) { lvSel = d.id || ""; ctx.render(); if (lvSel) setTimeout(function () { var e = document.getElementById("lvDet"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); };
+      ctx.H.lvTeam = function (d, el) { lvF.team = el.value; ctx.render(); };
+      ctx.H.lvSt = function (d) { lvF.st = d.v; ctx.render(); };
+
+    if (role === "teacher" && KC.id === "g10") {
+      var te = ["lvn", ""]; Object.defineProperty(te, 1, { get: function () { var n = unread(); return "🔔 請假通知" + (n ? "（" + n + "）" : ""); } });
       ctx.TABS.push(te); ctx.V.lvn = function () { var h = notifView(); svm("v", curMap()); setTimeout(relabel, 0); return h; };
     }
     var tb = ctx.TABS.filter(function (x) { return x[0] === "leave"; })[0];
