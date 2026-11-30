@@ -49,6 +49,9 @@ var KCW = (function () {
     var mv = '<option value="">換隊…</option>' + D.teams.filter(function (x) { return x.no !== t.no; }).map(function (x) { return '<option value="t' + x.no + '">' + teamName(x) + "</option>"; }).join("");
     return "<tr><td>" + E(s.name) + '</td><td class="mut">' + E(s.cls) + '</td><td class="mut">' + (/^T\d\d-|^N/.test(s.id) ? "—" : E(s.id)) + '</td><td><select data-do="wRole" data-s="' + E(s.id) + '" data-t="' + t.no + '">' + opts + '</select></td><td><select data-do="wMove" data-s="' + E(s.id) + '">' + mv + '</select></td><td><button class="sm sec" data-do="wOut" data-s="' + E(s.id) + '">移出</button></td></tr>';
   }
+  var wOpen = {};
+  document.addEventListener("toggle", function (e) { var d = e.target; if (d && d.classList && d.classList.contains("wfold")) wOpen[d.getAttribute("data-wn")] = d.open; }, true);
+  (function () { var st = document.createElement("style"); st.textContent = "details.wfold>summary{cursor:pointer;list-style:none;padding:2px 0;font-size:15px}details.wfold>summary::-webkit-details-marker{display:none}details.wfold>summary::before{content:'▶';display:inline-block;width:18px;color:var(--ac);transition:transform .15s}details.wfold[open]>summary::before{transform:rotate(90deg)}details.wfold>summary .mut{font-size:13px}"; document.head.appendChild(st); })();
   function adminView() {
     var cs = classes(), S = KC.S, list = D.teams.filter(function (t) {
       if (ui.cls && t.cls !== ui.cls) return false;
@@ -57,19 +60,21 @@ var KCW = (function () {
       return s.indexOf(ui.q) >= 0;
     });
     var out = S.students.filter(function (s) { return !s.team; });
-    var head = '<div class="card"><h3>👥 小隊師生名單</h3><div class="row"><select data-do="wCls"><option value="">全部班級</option>' + cs.map(function (c) { return '<option' + (c === ui.cls ? " selected" : "") + ">" + E(c) + "</option>"; }).join("") + '</select>' +
+    var head = '<div class="card"><div class="row"><select data-do="wCls"><option value="">全部班級</option>' + cs.map(function (c) { return '<option' + (c === ui.cls ? " selected" : "") + ">" + E(c) + "</option>"; }).join("") + '</select>' +
       '<input id="wq" placeholder="搜尋姓名／老師" value="' + E(ui.q) + '" style="width:150px"><button class="sec" data-do="wSearch">搜尋</button><button class="sec" data-do="wExp">匯出 CSV</button><button class="sec" data-do="wSeed">依原始名單補齊</button></div>' +
       '<p class="mut">共 ' + D.teams.length + " 個小隊、" + S.students.filter(function (s) { return s.team; }).length + " 位學生（未編組 " + out.length + " 人）。每位學生可直接指定職務、換到其他小隊，或移出小隊；幹部換隊或移出後，該職務會自動空缺，可再指派其他人。</p></div>";
-    var pw = '<div class="card"><h3>🔑 小隊編號與登入密碼</h3><p class="mut">學生端、教師端登入都要選身分並輸入小隊密碼（預設＝小隊編號去掉橫線，例如 10011）。登入後每位學生、每位教師可自行修改<b>個人密碼</b>；此處是「預設密碼」。個人密碼忘記時，請到「系統設定」→「重設密碼」。</p><div class="scroll"><table class="gt"><tr><th>小隊</th><th>編號</th><th>老師</th><th>學生密碼</th><th>教師密碼</th></tr>' + D.teams.filter(function (t) { return !ui.cls || t.cls === ui.cls; }).map(function (t) { return "<tr><td>第 " + t.no + " 隊</td><td>" + E(codeOf(t)) + "</td><td>" + E(t.teacher) + '</td><td><code>' + E(pwS(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="pw">改</button></td><td><code>' + E(pwT(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="tpw">改</button></td></tr>'; }).join("") + "</table></div></div>";
+    var pw = '<details class="card wfold"' + (wOpen.pw ? " open" : "") + ' data-wn="pw"><summary><b>🔑 小隊編號與登入密碼</b> <span class="mut">（點此展開）</span></summary><p class="mut">學生端、教師端登入都要選身分並輸入小隊密碼（預設＝小隊編號去掉橫線，例如 10011）。登入後每位學生、每位教師可自行修改<b>個人密碼</b>；此處是「預設密碼」。個人密碼忘記時，請到「系統設定」→「重設密碼」。</p><div class="scroll"><table class="gt"><tr><th>小隊</th><th>編號</th><th>老師</th><th>學生密碼</th><th>教師密碼</th></tr>' + D.teams.filter(function (t) { return !ui.cls || t.cls === ui.cls; }).map(function (t) { return "<tr><td>第 " + t.no + " 隊</td><td>" + E(codeOf(t)) + "</td><td>" + E(t.teacher) + '</td><td><code>' + E(pwS(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="pw">改</button></td><td><code>' + E(pwT(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="tpw">改</button></td></tr>'; }).join("") + "</table></div></details>";
     var cards = list.map(function (t) {
       var ms = S.students.filter(function (x) { return x.team === "t" + t.no; }), ord = {}; ROLES.forEach(function (r, i) { ord[t.roles[r[0]]] = i + 1; });
       ms.sort(function (a, b) { return (ord[a.name] || 99) - (ord[b.name] || 99); });
-      return '<div class="card"><h3>' + teamName(t) + ' <small class="mut">' + E(codeOf(t)) + "　" + E(t.cls) + "　小隊老師：" + E(t.teacher) + ' <button class="sm sec" data-do="wTeacher" data-n="' + t.no + '">改老師</button></small></h3>' +
-        '<p class="mut" style="margin:0 0 4px">隊員 ' + ms.length + ' 人</p><div class="scroll"><table class="gt"><tr><th>姓名</th><th>班級</th><th>學號</th><th>職務</th><th>換隊</th><th></th></tr>' + (ms.map(function (s) { return stuLine(s, t); }).join("") || '<tr><td colspan="6" class="mut">尚無隊員</td></tr>') + "</table></div>" +
-        '<div class="row" style="margin-top:8px"><input id="wa_n' + t.no + '" placeholder="姓名" style="width:110px"><input id="wa_c' + t.no + '" placeholder="班級" value="' + E(t.cls) + '" style="width:90px"><input id="wa_i' + t.no + '" placeholder="學號（選填）" style="width:130px"><button class="pri" data-do="wAdd" data-n="' + t.no + '">＋ 新增隊員</button></div></div>';
+      var op = ui.q || wOpen[t.no];
+      return '<details class="card wfold" data-wn="' + t.no + '"' + (op ? " open" : "") + '><summary><b>' + teamName(t) + '</b> <span class="mut">' + E(codeOf(t)) + "　" + E(t.cls) + "　小隊老師：" + E(t.teacher) + "　隊員 " + ms.length + " 人" + (t.roles.leader ? "　小隊長：" + E(t.roles.leader) : "") + '</span></summary>' +
+        '<div class="row" style="margin:8px 0 4px"><button class="sm sec" data-do="wTeacher" data-n="' + t.no + '">改老師</button></div><div class="scroll"><table class="gt"><tr><th>姓名</th><th>班級</th><th>學號</th><th>職務</th><th>換隊</th><th></th></tr>' + (ms.map(function (s) { return stuLine(s, t); }).join("") || '<tr><td colspan="6" class="mut">尚無隊員</td></tr>') + "</table></div>" +
+        '<div class="row" style="margin-top:8px"><input id="wa_n' + t.no + '" placeholder="姓名" style="width:110px"><input id="wa_c' + t.no + '" placeholder="班級" value="' + E(t.cls) + '" style="width:90px"><input id="wa_i' + t.no + '" placeholder="學號（選填）" style="width:130px"><button class="pri" data-do="wAdd" data-n="' + t.no + '">＋ 新增隊員</button></div></details>';
     }).join("");
     var un = out.length ? '<div class="card"><h3>未編組學生（' + out.length + '）</h3><div class="scroll"><table class="gt"><tr><th>姓名</th><th>班級</th><th>指派到</th><th></th></tr>' + out.map(function (s) { return "<tr><td>" + E(s.name) + '</td><td class="mut">' + E(s.cls) + '</td><td><select data-do="wMove" data-s="' + E(s.id) + '"><option value="">選擇小隊…</option>' + D.teams.map(function (x) { return '<option value="t' + x.no + '">' + teamName(x) + "</option>"; }).join("") + '</select></td><td><button class="sm dng" data-do="wDelStu" data-s="' + E(s.id) + '">刪除</button></td></tr>'; }).join("") + "</table></div></div>" : "";
-    return head + un + pw + (cards || '<div class="card"><p class="mut">沒有符合的小隊</p></div>');
+    var fold = '<div class="row" style="margin:0 0 8px"><span class="mut">各小隊名單（點小隊名稱展開／收合）：</span><button class="sm sec" data-do="wFold" data-v="1">全部展開</button><button class="sm sec" data-do="wFold" data-v="0">全部收合</button></div>';
+    return head + un + pw + fold + (cards || '<div class="card"><p class="mut">沒有符合的小隊</p></div>');
   }
 
   /* 依小隊名單建立學員（登入身分）與編組：幹部用學號 LS 開頭，組員（原表無學號）用暫時編號 T小隊-序號 */
@@ -272,6 +277,7 @@ var KCW = (function () {
     if (role === "admin") {
       for (var q = tabs.length - 1; q >= 0; q--) if (["roster", "signup", "teams"].indexOf(tabs[q][0]) >= 0) tabs.splice(q, 1);   /* G10：關閉學員名單、報名管理、車隊管理 */
       tabs.forEach(function (x) { if (x[0] === "crew") x[1] = "小隊師生名單"; });
+      ctx.V.crewSys = function () { return '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">👥 小隊師生名單管理</h3><p class="mut" style="margin:4px 0 0">增減隊員、換隊、指派幹部、改小隊老師與登入密碼。</p></div>' + adminView(); };
       var home0 = ctx.V.home; ctx.V.home = function () { var h = home0().replace(/<div class="card" style="margin-top:12px"><h3>建議流程<\/h3>[\s\S]*?<\/div>\s*$/, ""); return h + overview(); };
     }
     var H = ctx.H;
@@ -290,6 +296,7 @@ var KCW = (function () {
       KC.S.students.push({ id: id, cls: cl, name: nm, team: "t" + d.n, signup: { at: new Date().toISOString(), data: {}, auto: true } }); ctx.done();
     };
     H.wTeacher = function (d) { var t = teamByNo(d.n), v = prompt(teamName(t) + " 小隊老師姓名：", t.teacher); if (v === null || !v.trim()) return; teamRec(t).teacher = v.trim(); ctx.done(); };
+    H.wFold = function (d) { D.teams.forEach(function (t) { wOpen[t.no] = d.v === "1"; }); [].forEach.call(document.querySelectorAll("details.wfold[data-wn]"), function (x) { if (x.getAttribute("data-wn") !== "pw") x.open = d.v === "1"; }); };
     H.wCls = function (d, el) { ui.cls = el.value; ctx.render(); };
     H.wSearch = function () { ui.q = (document.getElementById("wq").value || "").trim(); ctx.render(); };
     H.wPw = function (d) {

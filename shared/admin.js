@@ -128,7 +128,7 @@
   };
   V.sys = function () {
     var pwc = '<div class="card"><h3>🔑 重設密碼</h3><p class="mut">學生、教師的預設密碼為「班級＋小隊編號」（例如 1003 班第 3 小隊 → 100303）。忘記密碼者可在此重設回預設。</p><div class="row"><select id="rps"><option value="">選擇學生</option>' + KC.S.students.map(function (s) { return '<option value="' + E(s.id) + '">' + E(s.cls) + " " + E(s.name) + "</option>"; }).join("") + '</select><button class="sec" data-do="pwRs">重設學生</button></div><div class="row"><select id="rpc"><option value="">班級</option>' + Object.keys(KC.S.students.reduce(function (m, s) { m[s.cls] = 1; return m; }, {})).sort().map(function (c) { return "<option>" + E(c) + "</option>"; }).join("") + '</select><select id="rpt"><option value="">小隊</option>' + KC.S.teams.map(function (t) { return '<option value="' + E(t.id) + '">' + E(t.name) + "</option>"; }).join("") + '</select><button class="sec" data-do="pwRt">重設教師</button></div></div>';
-    var attSec = KC.id === "g9" ? "" : '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">' + (G10 ? "🚴 " : "📋 ") + ATTN + '</h3><p class="mut" style="margin:4px 0 0">建立' + (G10 ? "行前訓練" : "點名") + '場次、編輯場次、匯出點名、設定臨時請假。</p></div>' + V.att() + '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">⚙️ 其他設定</h3></div>';
+    var attSec = KC.id === "g9" ? (V.crewSys ? V.crewSys() : "") : '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">' + (G10 ? "🚴 " : "📋 ") + ATTN + '</h3><p class="mut" style="margin:4px 0 0">建立' + (G10 ? "行前訓練" : "點名") + '場次、編輯場次、匯出點名、設定臨時請假。</p></div>' + V.att() + (V.crewSys ? V.crewSys() : "") + '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">⚙️ 其他設定</h3></div>';
     return attSec + rpCard() + pwc + '<div class="card"><h3>備份與還原</h3><p class="mut">資料目前存放在此瀏覽器，換裝置或清除瀏覽資料前請先備份。</p><div class="row"><button class="sec" data-do="bak">下載備份（JSON）</button><input type="file" id="rf" accept=".json"><button class="sec" data-do="rst">還原</button></div></div>' +
       (KC.mode === "cloud" && KC.localData() ? '<div class="card"><h3>匯入單機資料</h3><p class="mut">這個瀏覽器裡有先前以單機模式輸入的資料，可以上傳到雲端（會覆蓋雲端目前資料）。</p><div class="row"><button class="sec" data-do="up">上傳到雲端</button></div></div>' : "") +
       '<div class="card"><h3>危險操作</h3><p class="mut">清空所有資料（名單、報名、編組、點名、請假、公告）。</p><div class="row"><input id="cf" placeholder="輸入 RESET 以確認"><button class="dng" data-do="wipe">清空</button></div></div>';
@@ -293,6 +293,8 @@
   if (window.KCB) KCB.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCQ) KCQ.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCG9) KCG9.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
+  /* 併入系統設定的頁面（例：G10 小隊師生名單）：從上方分頁移除，改在系統設定顯示 */
+  if (V.crewSys) for (var q = TABS.length - 1; q >= 0; q--) if (TABS[q][0] === "crew") TABS.splice(q, 1);
   document.addEventListener("click", function (e) { var t = e.target.closest("[data-do]"); if (t && t.tagName !== "SELECT" && H[t.dataset.do]) { if (t.tagName === "A") e.preventDefault(); if (t.dataset.do !== "tab") sync(); H[t.dataset.do](t.dataset, t, e); } });
   document.addEventListener("change", function (e) { var t = e.target; if (t.tagName === "SELECT" && t.dataset.do && H[t.dataset.do]) { if (t.tagName === "A") e.preventDefault(); sync(); H[t.dataset.do](t.dataset, t, e); } });
 
