@@ -1,0 +1,31 @@
+{
+ "id": "g10-admin",
+ "name": "G10 單車環臺・行政",
+ "short_name": "G10 行政",
+ "start_url": "../admin.html",
+ "scope": "../",
+ "display": "standalone",
+ "background_color": "#ffffff",
+ "theme_color": "#2f6b3a",
+ "lang": "zh-Hant",
+ "icons": [
+  {
+   "src": "admin-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "admin-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "admin-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
