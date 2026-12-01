@@ -230,7 +230,7 @@ var KCW = (function () {
         ses.map(function (x) { var a = abbr(KC.statusFor(x, s)); return '<td style="text-align:center"><span class="badge ' + a[1] + '">' + a[0] + "</span></td>"; }).join("") + "</tr>";
     }).join("");
     return '<div class="card"><h3>' + teamName(t) + ' <small class="mut">' + E(codeOf(t)) + "　小隊老師：" + E(t.teacher) + "</small></h3>" + cadreHtml(t, me && me.name, me && me.id) + "</div>" +
-      '<div class="card"><h3>小隊名單與出缺席（' + mem.length + ' 人）</h3><div class="scroll"><table class="gt"><tr><th>姓名</th>' + ses.map(function (x) { return '<th style="text-align:center;font-size:12px">' + E(x.date.slice(5)) + "<br>" + E(x.title) + "</th>"; }).join("") + "</tr>" +
+      '<div class="card"><h3>小隊名單與出缺席（' + mem.length + ' 人）</h3><div class="scroll"><table class="gt"><tr><th>姓名</th>' + ses.map(function (x) { return '<th style="text-align:center;font-size:12px">' + E(KC.md(x.date)) + "<br>" + E(x.title) + "</th>"; }).join("") + "</tr>" +
       (rows || '<tr><td class="mut">尚無名單</td></tr>') + '</table></div><p class="mut">✔ 出席　遲 遲到　假 請假　缺 缺席　– 未點名（只顯示最近 ' + au.n + " 場）</p></div>";
   }
   function myTeamView(role, ctx) {
@@ -254,7 +254,7 @@ var KCW = (function () {
     if (window.KCG && KCG.stats) {
       var st = KCG.stats(), items = KCG.ALL.map(function (k) { var o = st.items[k]; return { k: k, who: o.who || [], miss: o.miss, total: o.total, ok: o.total ? Math.round((o.total - o.miss) * 100 / o.total) : null }; });
       h += '<div class="card"><h3>🧰 各項裝備備齊率</h3>' + (st.sess.length ? '<div class="scroll"><table class="gt"><tr><th>品項</th><th>備齊率</th><th></th><th>未帶人次</th></tr>' + items.map(function (o) { return "<tr><td>" + E(KCG.NAME[o.k]) + "</td><td><b>" + (o.ok == null ? "–" : o.ok + "%") + "</b></td><td style=\"width:40%\">" + bar(o.ok, o.ok != null && o.ok < 90) + '</td><td><span title="' + E(o.who.join("、")) + '" style="cursor:help;border-bottom:1px dotted">' + o.miss + "</span>／" + o.total + "</td></tr>"; }).join("") + "</table></div>" +
-        '<p class="mut">已檢核 ' + st.sess.length + ' 個場次：' + st.sess.map(function (r) { return E(r.y.date.slice(5) + r.y.title.replace("行前訓練", "")) + "（有未帶 " + r.stu + "/" + r.n + " 人）"; }).join("、") + "。備齊率＝1 −（未帶人次 ÷ 受檢人次）。</p>" : '<p class="mut">尚無裝備檢核紀錄。</p>') + "</div>";
+        '<p class="mut">已檢核 ' + st.sess.length + ' 個場次：' + st.sess.map(function (r) { return E(KC.md(r.y.date) + r.y.title.replace("行前訓練", "")) + "（有未帶 " + r.stu + "/" + r.n + " 人）"; }).join("、") + "。備齊率＝1 −（未帶人次 ÷ 受檢人次）。</p>" : '<p class="mut">尚無裝備檢核紀錄。</p>') + "</div>";
       var per = Object.keys(st.per).map(function (k) { return st.per[k]; });
       if (per.length) {
         per.forEach(function (p) { p.r = 100 - Math.round(p.miss * 100 / (p.n * KCG.ALL.length)); });

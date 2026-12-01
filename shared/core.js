@@ -394,6 +394,7 @@
     function start() { var app = document.body; fix(app); new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === "characterData") fix(m.target); else [].forEach.call(m.addedNodes, fix); }); }).observe(app, { childList: true, subtree: true, characterData: true }); }
     if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
   })();
+  KC.md = function (d) { var m = /(\d{1,2})[-\/](\d{1,2})$/.exec(String(d || "")); return m ? +m[1] + "/" + +m[2] : String(d || ""); };   /* 日期顯示成「月/日」 */
   KC.head = function (role) {
     return '<header class="top"><div><b>' + KC.esc(cfg.name) + '</b><span>' + role + (window.KCTEST ? "・🧪 關卡測試" : "") + '</span><span>' + (CLOUD ? "☁️ 雲端同步" : "💾 單機模式") + '</span></div><div class="hr">' + (role === "學生端" || role === "教師端" ? "" : '<a href="../index.html">總入口</a>') + (role === "學生端" ? '<button data-do="logout">切換身分</button>' : "") + ((role === "學生端" || role === "教師端") && !KC.demo ? '<button data-kcpw="' + (role === "學生端" ? "student" : "teacher") + '">🔑 改密碼</button>' + (role === "教師端" ? '<button data-do="logout">登出</button>' : "") : "") + '</div></header>';
   };

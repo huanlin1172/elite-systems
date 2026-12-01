@@ -63,7 +63,7 @@ var KCG = (function () {
     var cols = sessions().slice().reverse().filter(function (y) { var m = KC.S.att["gear:" + y.id]; return y.id === ui.sess || (m && Object.keys(m).length); });
     if (cols.length) {
       var cnt = function (y, k) { return ss.filter(function (s) { return missOf(y.id, s.id).indexOf(k) >= 0; }).length; };
-      h += '<div class="card" id="gmat"><h3>📊 各次訓練未帶人數</h3><div class="scroll"><table class="gt"><tr><th>品項</th>' + cols.map(function (y) { return '<th style="text-align:center;font-size:12px">' + E(y.date.slice(5)) + "<br>" + E(y.title.replace("行前訓練", "")) + "</th>"; }).join("") + "</tr>" +
+      h += '<div class="card" id="gmat"><h3>📊 各次訓練未帶人數</h3><div class="scroll"><table class="gt"><tr><th>品項</th>' + cols.map(function (y) { return '<th style="text-align:center;font-size:12px">' + E(KC.md(y.date)) + "<br>" + E(y.title.replace("行前訓練", "")) + "</th>"; }).join("") + "</tr>" +
         ALL.map(function (k) { return "<tr><td>" + E(NAME[k]) + "</td>" + cols.map(function (y) { var n = cnt(y, k); return '<td style="text-align:center">' + (n ? '<b style="color:#d9534f;cursor:help;border-bottom:1px dotted" title="' + E(tipOf(ss.filter(function (s) { return missOf(y.id, s.id).indexOf(k) >= 0; }))) + '">' + n + "</b>" : '<span class="mut">–</span>') + "</td>"; }).join("") + "</tr>"; }).join("") + '<tr><td><b>有未帶人數</b></td>' + cols.map(function (y) { return '<td style="text-align:center"><b>' + ss.filter(function (s) { return missOf(y.id, s.id).length; }).length + "</b></td>"; }).join("") + "</tr></table></div></div>";
     }
     return h;
@@ -80,7 +80,7 @@ var KCG = (function () {
   }
   function viewAll() {
     var cols = six(), t = scope() || ui.team, ss = students(), h = "";
-    var th = function (y) { return '<th style="text-align:center;font-size:12px">' + E(y.date.slice(5)) + "<br>" + E(y.title.replace("行前訓練", "")) + "</th>"; };
+    var th = function (y) { return '<th style="text-align:center;font-size:12px">' + E(KC.md(y.date)) + "<br>" + E(y.title.replace("行前訓練", "")) + "</th>"; };
     var head = '<div class="card"><h3>🧰 行前訓練裝備檢核　<small class="mut">全部（同時檢核 ' + cols.length + ' 次）</small></h3><div class="row"><select data-do="gSess"><option value="all" selected>📚 全部行前訓練（' + cols.length + ' 次）</option>' + sessions().map(function (y) { return '<option value="' + y.id + '">' + E(y.date) + "　" + E(y.title) + "</option>"; }).join("") + "</select>" +
       (scope() ? "" : '<select data-do="gTeam"><option value="">全部' + KC.cfg.unit + "</option>" + KC.S.teams.map(function (x) { return '<option value="' + x.id + '"' + (x.id === ui.team ? " selected" : "") + ">" + E(x.name) + "</option>"; }).join("") + "</select>") +
       '<input id="gq" placeholder="搜尋姓名／班級" value="' + E(ui.q) + '" style="width:150px"><button class="sec" data-do="gSearch">搜尋</button></div>' +
@@ -90,7 +90,7 @@ var KCG = (function () {
       ALL.map(function (k) { var tot = 0; return "<tr><td>" + E(NAME[k]) + "</td>" + cols.map(function (y) { var L = cnt(y, k, ss); tot += L.length; return '<td style="text-align:center">' + (L.length ? '<b style="color:#d9534f;cursor:help;border-bottom:1px dotted" title="' + E(tipOf(L)) + '">' + L.length + "</b>" : '<span class="mut">0</span>') + "</td>"; }).join("") + '<td style="text-align:center"><b>' + tot + "</b></td></tr>"; }).join("") + "</table></div></div>";
     if (!t) {
       var rows = KC.S.teams.map(function (tm) { var L = KC.signed().filter(function (s) { return s.team === tm.id; }); if (!L.length) return ""; return "<tr><td><b>" + E(tm.name) + "</b></td>" + cols.map(function (y) { var n = L.filter(function (s) { return missOf(y.id, s.id).length; }).length, dn = (KC.S.att["gear:" + y.id] || {})["T:" + tm.id]; return '<td style="text-align:center">' + (n ? '<b style="color:#d9534f">' + n + "</b>" : dn ? '<span class="badge ok">✔</span>' : '<span class="mut">—</span>') + "</td>"; }).join("") + "</tr>"; }).join("");
-      return head + h + '<div class="card"><h3>各小隊每次未帶人數（✔＝已確認全員備齊，—＝尚未檢核）</h3><div class="scroll"><table class="gt"><tr><th>小隊</th>' + cols.map(function (y) { return '<th style="text-align:center;font-size:12px">' + E(y.date.slice(5)) + "</th>"; }).join("") + "</tr>" + rows + "</table></div></div>";
+      return head + h + '<div class="card"><h3>各小隊每次未帶人數（✔＝已確認全員備齊，—＝尚未檢核）</h3><div class="scroll"><table class="gt"><tr><th>小隊</th>' + cols.map(function (y) { return '<th style="text-align:center;font-size:12px">' + E(KC.md(y.date)) + "</th>"; }).join("") + "</tr>" + rows + "</table></div></div>";
     }
     var items = ""; ZONES.forEach(function (z) { if (ui.zone && z.id !== ui.zone) return; z.items.forEach(function (it) {
       var k = it[0];
@@ -163,7 +163,7 @@ var KCG = (function () {
       st.forEach(function (s) {
         var ms = missOf(y.id, s.id), p = per[s.id] = per[s.id] || { s: s, n: 0, miss: 0, items: {} };
         p.n++; p.miss += ms.length; ms.forEach(function (k) { p.items[k] = (p.items[k] || 0) + 1; });
-        ALL.forEach(function (k) { items[k].total++; }); ms.forEach(function (k) { items[k].miss++; items[k].who.push(tShort(s) + " " + s.name + "（" + y.date.slice(5) + "）"); });
+        ALL.forEach(function (k) { items[k].total++; }); ms.forEach(function (k) { items[k].miss++; items[k].who.push(tShort(s) + " " + s.name + "（" + KC.md(y.date) + "）"); });
         row.miss += ms.length; if (ms.length) row.stu++;
       });
       sess.push(row);
