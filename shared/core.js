@@ -384,6 +384,16 @@
   })();
   (function () { var st = document.createElement("style"); st.textContent = ".bdg{display:inline-flex;align-items:center;gap:3px;background:#d93025;color:#fff;font-style:normal;font-size:12px;font-weight:700;line-height:1;padding:3px 8px 3px 6px;border-radius:99px;margin-left:6px;vertical-align:middle;box-shadow:0 0 0 2px rgba(217,48,37,.25)}.bdg::before{content:\"\\26A0\\FE0E\";font-size:12px}"; document.head.appendChild(st); })();
   document.addEventListener("click", function (e) { var a = e.target.closest && e.target.closest("a[href^='#h_']"); if (a) { var sid = a.getAttribute("href").slice(1); mark("sec:" + sid); var b = a.querySelector(".bdg"); if (b) b.remove(); } });
+  /* G10：畫面上的日期一律不顯示西元年（2025-12-06 → 12/6）；只改顯示，資料、輸入框、匯出檔不變 */
+  if (id === "g10") (function () {
+    var RX = /\b20\d\d[-\/](\d{1,2})[-\/](\d{1,2})\b/g, SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1 };
+    function fix(n) {
+      if (n.nodeType === 3) { var p = n.parentNode; if (p && SKIP[p.nodeName]) return; var v = n.nodeValue; if (v && v.indexOf("20") >= 0) { var w = v.replace(RX, function (m, a, b) { return +a + "/" + +b; }); if (w !== v) n.nodeValue = w; } return; }
+      if (n.nodeType === 1 && !SKIP[n.nodeName]) { var tw = document.createTreeWalker(n, 4), t, L = []; while ((t = tw.nextNode())) L.push(t); L.forEach(fix); }
+    }
+    function start() { var app = document.body; fix(app); new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === "characterData") fix(m.target); else [].forEach.call(m.addedNodes, fix); }); }).observe(app, { childList: true, subtree: true, characterData: true }); }
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  })();
   KC.head = function (role) {
     return '<header class="top"><div><b>' + KC.esc(cfg.name) + '</b><span>' + role + (window.KCTEST ? "・🧪 關卡測試" : "") + '</span><span>' + (CLOUD ? "☁️ 雲端同步" : "💾 單機模式") + '</span></div><div class="hr">' + (role === "學生端" || role === "教師端" ? "" : '<a href="../index.html">總入口</a>') + (role === "學生端" ? '<button data-do="logout">切換身分</button>' : "") + ((role === "學生端" || role === "教師端") && !KC.demo ? '<button data-kcpw="' + (role === "學生端" ? "student" : "teacher") + '">🔑 改密碼</button>' + (role === "教師端" ? '<button data-do="logout">登出</button>' : "") : "") + '</div></header>';
   };
