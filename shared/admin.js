@@ -84,10 +84,10 @@
         '</td><td><button class="sm pri" data-do="edSess" data-id="' + x.id + '">編輯</button> <button class="sm sec" data-do="expAtt" data-id="' + x.id + '">匯出</button> <button class="sm sec" data-do="tlOpen" data-id="' + x.id + '">臨時請假</button> <button class="sm sec" data-do="clrSess" data-id="' + x.id + '">清空點名</button> <button class="sm dng" data-do="delSess" data-id="' + x.id + '">刪除</button></td></tr>';
     }).join("");
     var pre = cfg.sessions.map(function (t) { return '<button class="sm sec" data-do="preset" data-t="' + E(t) + '">' + E(t) + "</button>"; }).join(" ");
-    return '<div class="card"><h3>建立' + (G10 ? "行前訓練" : "點名") + '場次</h3><div class="row"><input id="st" placeholder="場次名稱"><input type="date" id="sd" value="' + KC.today() + '"><button class="pri" data-do="addSess">建立</button></div>' +
-      '<div class="row"><span class="mut">常用：</span>' + pre + "</div></div>" +
-      '<div class="card"><h3>場次（出席／遲到／請假／缺席／未點）</h3><div class="scroll"><table><tr><th>日期</th><th>場次</th><th>統計</th><th></th></tr>' + (list || '<tr><td colspan="4" class="mut">尚無場次</td></tr>') + "</table></div>" +
-      '<p class="mut">點名由教師端進行；已核准的請假與臨時請假會自動帶入「請假」。</p></div>' + tlPanel();
+    return '<div class="card"><h3>場次（出席／遲到／請假／缺席／未點）</h3><div class="scroll"><table><tr><th>日期</th><th>場次</th><th>統計</th><th></th></tr>' + (list || '<tr><td colspan="4" class="mut">尚無場次</td></tr>') + "</table></div>" +
+      '<p class="mut">點名由教師端進行；已核准的請假與臨時請假會自動帶入「請假」。</p></div>' +
+      '<details class="card subfold"><summary><b>＋ 建立' + (G10 ? "行前訓練" : "點名") + '場次</b> <span class="mut">（點此展開）</span></summary><div class="row"><input id="st" placeholder="場次名稱"><input type="date" id="sd" value="' + KC.today() + '"><button class="pri" data-do="addSess">建立</button></div>' +
+      '<div class="row"><span class="mut">常用：</span>' + pre + "</div></details>" + tlPanel();
   };
   V.leave = function () {
     var row = function (l, act) {
@@ -127,11 +127,20 @@
       }).join("") || '<p class="mut">尚無公告</p>') + "</div>";
   };
   V.sys = function () {
-    var pwc = '<div class="card"><h3>🔑 重設密碼</h3><p class="mut">學生、教師的預設密碼為「班級＋小隊編號」（例如 1003 班第 3 小隊 → 100303）。忘記密碼者可在此重設回預設。</p><div class="row"><select id="rps"><option value="">選擇學生</option>' + KC.S.students.map(function (s) { return '<option value="' + E(s.id) + '">' + E(s.cls) + " " + E(s.name) + "</option>"; }).join("") + '</select><button class="sec" data-do="pwRs">重設學生</button></div><div class="row"><select id="rpc"><option value="">班級</option>' + Object.keys(KC.S.students.reduce(function (m, s) { m[s.cls] = 1; return m; }, {})).sort().map(function (c) { return "<option>" + E(c) + "</option>"; }).join("") + '</select><select id="rpt"><option value="">小隊</option>' + KC.S.teams.map(function (t) { return '<option value="' + E(t.id) + '">' + E(t.name) + "</option>"; }).join("") + '</select><button class="sec" data-do="pwRt">重設教師</button></div></div>';
-    var attSec = KC.id === "g9" ? (V.crewSys ? V.crewSys() : "") : '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">' + (G10 ? "🚴 " : "📋 ") + ATTN + '</h3><p class="mut" style="margin:4px 0 0">建立' + (G10 ? "行前訓練" : "點名") + '場次、編輯場次、匯出點名、設定臨時請假。</p></div>' + V.att() + (V.crewSys ? V.crewSys() : "") + '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">⚙️ 其他設定</h3></div>';
-    return attSec + rpCard() + pwc + '<div class="card"><h3>備份與還原</h3><p class="mut">資料目前存放在此瀏覽器，換裝置或清除瀏覽資料前請先備份。</p><div class="row"><button class="sec" data-do="bak">下載備份（JSON）</button><input type="file" id="rf" accept=".json"><button class="sec" data-do="rst">還原</button></div></div>' +
-      (KC.mode === "cloud" && KC.localData() ? '<div class="card"><h3>匯入單機資料</h3><p class="mut">這個瀏覽器裡有先前以單機模式輸入的資料，可以上傳到雲端（會覆蓋雲端目前資料）。</p><div class="row"><button class="sec" data-do="up">上傳到雲端</button></div></div>' : "") +
-      '<div class="card"><h3>危險操作</h3><p class="mut">清空所有資料（名單、報名、編組、點名、請假、公告）。</p><div class="row"><input id="cf" placeholder="輸入 RESET 以確認"><button class="dng" data-do="wipe">清空</button></div></div>';
+    var pwc = '<div><p class="mut">學生、教師的預設密碼為「班級＋小隊編號」（例如 1003 班第 3 小隊 → 100303）。忘記密碼者可在此重設回預設。</p><div class="row"><select id="rps"><option value="">選擇學生</option>' + KC.S.students.map(function (s) { return '<option value="' + E(s.id) + '">' + E(s.cls) + " " + E(s.name) + "</option>"; }).join("") + '</select><button class="sec" data-do="pwRs">重設學生</button></div><div class="row"><select id="rpc"><option value="">班級</option>' + Object.keys(KC.S.students.reduce(function (m, s) { m[s.cls] = 1; return m; }, {})).sort().map(function (c) { return "<option>" + E(c) + "</option>"; }).join("") + '</select><select id="rpt"><option value="">小隊</option>' + KC.S.teams.map(function (t) { return '<option value="' + E(t.id) + '">' + E(t.name) + "</option>"; }).join("") + '</select><button class="sec" data-do="pwRt">重設教師</button></div></div>';
+    var sec = function (id, icon, title, sum, body, cls) { var op = sysOpen[id]; return '<details class="sysSec' + (cls ? " " + cls : "") + '" data-sec="' + id + '"' + (op ? " open" : "") + '><summary><span class="ic">' + icon + '</span><span class="tt"><b>' + title + '</b><small>' + sum + '</small></span></summary><div class="sysBody">' + body + "</div></details>"; };
+    if (editS || tlS) sysOpen.att = true;
+    var ss = S.sessions.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }), td = KC.today(), nx = ss.filter(function (x) { return x.date >= td; })[0];
+    var RP = rpList(), dOn = KC.cloud && KC.cloud.driveOn && KC.cloud.driveOn();
+    var out = '<div class="card sysTop"><div class="row" style="justify-content:space-between;align-items:center"><div><h3 style="margin:0">⚙️ 系統設定</h3><span class="mut">點各項標題展開／收合</span></div><div class="row"><button class="sm sec" data-do="sysAll" data-v="1">全部展開</button><button class="sm sec" data-do="sysAll" data-v="0">全部收合</button></div></div></div>';
+    if (KC.id !== "g9") out += sec("att", G10 ? "🚴" : "📋", ATTN, ss.length + " 個場次" + (nx ? "　下一次：" + E(nx.title) + " " + E(nx.date) : ""), V.att());
+    if (V.crewSys) out += sec("crew", "👥", "小隊師生名單管理", V.crewSum ? V.crewSum() : "", V.crewSys());
+    out += sec("rp", "🕘", "系統備份還原點", dOn ? RP.length + " / " + RPMAX + " 筆" + (RP[0] ? "　最新：" + E(RP[0].at) : "　尚未建立") : "⚠️ 需先啟用雲端硬碟", rpCard());
+    out += sec("pw", "🔑", "重設密碼", "學生／教師忘記密碼時重設回預設", pwc);
+    out += sec("bk", "💾", "備份檔下載與還原（JSON）", "下載整份資料檔，或用檔案還原", '<p class="mut">換裝置或清除瀏覽資料前可先下載備份檔。建議平常使用上方「系統備份還原點」。</p><div class="row"><button class="sec" data-do="bak">下載備份（JSON）</button><input type="file" id="rf" accept=".json"><button class="sec" data-do="rst">還原</button></div>' +
+      (KC.mode === "cloud" && KC.localData() ? '<hr><h4>匯入單機資料</h4><p class="mut">這個瀏覽器裡有先前以單機模式輸入的資料，可以上傳到雲端（會覆蓋雲端目前資料）。</p><div class="row"><button class="sec" data-do="up">上傳到雲端</button></div>' : ""));
+    out += sec("wipe", "⚠️", "危險操作", "清空所有資料", '<p class="mut">清空所有資料（名單、報名、編組、點名、請假、公告）。建議先建立還原點。</p><div class="row"><input id="cf" placeholder="輸入 RESET 以確認"><button class="dng" data-do="wipe">清空</button></div>', "danger");
+    return out;
   };
 
   KC.bdgRole = "admin";
@@ -228,7 +237,10 @@
   H.delNote = function (d) { S.notices = S.notices.filter(function (n) { return n.id !== d.id; }); done(); };
   H.pins = function () { if (!$("pa").value || !$("pt").value) return alert("通行碼不可為空"); S.settings.adminPin = $("pa").value; S.settings.teacherPin = $("pt").value; done(); alert("已儲存"); };
   /* ---------- 系統還原點：最多保留 10 筆（存在雲端硬碟），每筆可一鍵還原 ---------- */
-  var RPMAX = 10, rpBusy = "";
+  var RPMAX = 10, rpBusy = "", sysOpen = {};
+  document.addEventListener("toggle", function (e) { var d = e.target; if (d && d.classList && d.classList.contains("sysSec")) sysOpen[d.getAttribute("data-sec")] = d.open; }, true);
+  (function () { var st = document.createElement("style"); st.textContent = "details.sysSec{background:var(--card,#fff);border:1px solid var(--line,#e3e6dc);border-radius:14px;margin:0 0 10px;box-shadow:0 1px 3px rgba(0,0,0,.04)}details.sysSec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:12px;padding:14px 16px}details.sysSec>summary::-webkit-details-marker{display:none}details.sysSec>summary::after{content:'▸';margin-left:auto;font-size:18px;color:var(--ac);transition:transform .15s}details.sysSec[open]>summary::after{transform:rotate(90deg)}details.sysSec[open]>summary{border-bottom:1px solid var(--line,#e3e6dc)}details.sysSec .ic{font-size:22px;width:30px;text-align:center}details.sysSec .tt{display:flex;flex-direction:column}details.sysSec .tt small{color:var(--mut,#777);font-size:12.5px;margin-top:2px}details.sysSec .sysBody{padding:12px 14px}details.sysSec .sysBody .card{box-shadow:none;border:1px solid var(--line,#e3e6dc)}details.sysSec.danger>summary b{color:#b3261e}details.subfold>summary{cursor:pointer}"; document.head.appendChild(st); })();
+  H.sysAll = function (d) { ["att", "crew", "rp", "pw", "bk", "wipe"].forEach(function (k) { sysOpen[k] = d.v === "1"; }); [].forEach.call(document.querySelectorAll("details.sysSec"), function (x) { x.open = d.v === "1"; }); };
   function rpList() { return ((S.settings || {}).restorePts || []).slice(); }
   function rpCard() {
     var L = rpList(), ok = KC.cloud && KC.cloud.rpPut && KC.cloud.driveOn && KC.cloud.driveOn();
@@ -236,7 +248,7 @@
     var rows = L.map(function (r, i) {
       return "<tr><td>" + (i + 1) + "</td><td>" + E(r.at) + "</td><td>" + E(r.label || "") + '</td><td class="mut">' + E(r.stat || "") + '</td><td class="mut">' + kb(r.size || 0) + '</td><td style="white-space:nowrap"><button class="sm pri" data-do="rpGo" data-id="' + E(r.id) + '"' + (rpBusy ? " disabled" : "") + '>↩️ 一鍵還原</button> <button class="sm dng" data-do="rpDel" data-id="' + E(r.id) + '"' + (rpBusy ? " disabled" : "") + ">刪除</button></td></tr>";
     }).join("");
-    return '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">🕘 系統備份還原點</h3><p class="mut" style="margin:4px 0 0">把目前整個系統的資料（名單、編組、點名、請假、檢核、成績、訊息、設定…）存成一個還原點，保留最近 ' + RPMAX + ' 筆，超過時自動刪除最舊的一筆。按「一鍵還原」會把系統恢復成該次的紀錄；還原前系統會先自動再存一筆「還原前自動備份」，還原錯了可以再還原回來。<br>照片、影片等上傳檔案不會被刪除或改動。還原點檔案存在您的 Google 雲端硬碟「菁英活動系統備份 / ' + E(KC.driveTop ? KC.driveTop() : KC.id) + ' / ' + E((KC.driveTop ? KC.driveTop() : KC.id).replace(/環臺$|教育旅行$/, "")) + '系統還原點」資料夾。</p>' +
+    return '<div><p class="mut" style="margin:0">把目前整個系統的資料（名單、編組、點名、請假、檢核、成績、訊息、設定…）存成一個還原點，保留最近 ' + RPMAX + ' 筆，超過時自動刪除最舊的一筆。按「一鍵還原」會把系統恢復成該次的紀錄；還原前系統會先自動再存一筆「還原前自動備份」，還原錯了可以再還原回來。<br>照片、影片等上傳檔案不會被刪除或改動。還原點檔案存在您的 Google 雲端硬碟「菁英活動系統備份 / ' + E(KC.driveTop ? KC.driveTop() : KC.id) + ' / ' + E((KC.driveTop ? KC.driveTop() : KC.id).replace(/環臺$|教育旅行$/, "")) + '系統還原點」資料夾。</p>' +
       (ok ? '<div class="row" style="margin-top:8px"><input id="rp_l" placeholder="備註（選填，例如：編組完成、第3次訓練後）" style="flex:1;min-width:200px"><button class="pri" data-do="rpNew"' + (rpBusy ? " disabled" : "") + '>＋ 建立還原點</button></div>' : '<p style="color:var(--no);margin:8px 0 0">⚠️ 需要先到「☁️ 雲端備份」啟用「上傳檔案改存 Google 雲端硬碟」，才能建立還原點。</p>') +
       (rpBusy ? '<p style="margin:6px 0 0"><b>⏳ ' + E(rpBusy) + "，請稍候，不要關閉頁面…</b></p>" : "") +
       '<div class="scroll" style="margin-top:8px"><table><tr><th>#</th><th>建立時間</th><th>備註</th><th>內容</th><th>大小</th><th></th></tr>' + (rows || '<tr><td colspan="6" class="mut">尚無還原點</td></tr>') + "</table></div></div>";

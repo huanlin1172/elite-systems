@@ -277,7 +277,8 @@ var KCW = (function () {
     if (role === "admin") {
       for (var q = tabs.length - 1; q >= 0; q--) if (["roster", "signup", "teams"].indexOf(tabs[q][0]) >= 0) tabs.splice(q, 1);   /* G10：關閉學員名單、報名管理、車隊管理 */
       tabs.forEach(function (x) { if (x[0] === "crew") x[1] = "小隊師生名單"; });
-      ctx.V.crewSys = function () { return '<div class="card" style="border-left:4px solid var(--ac)"><h3 style="margin:0">👥 小隊師生名單管理</h3><p class="mut" style="margin:4px 0 0">增減隊員、換隊、指派幹部、改小隊老師與登入密碼。</p></div>' + adminView(); };
+      ctx.V.crewSys = function () { return adminView(); };
+      ctx.V.crewSum = function () { var S = KC.S, un = S.students.filter(function (x) { return !x.team; }).length; return D.teams.length + " 個小隊、" + S.students.filter(function (x) { return x.team; }).length + " 人" + (un ? "、未編組 " + un + " 人" : ""); };
       var home0 = ctx.V.home; ctx.V.home = function () { var h = home0().replace(/<div class="card" style="margin-top:12px"><h3>建議流程<\/h3>[\s\S]*?<\/div>\s*$/, ""); return h + overview(); };
     }
     var H = ctx.H;
