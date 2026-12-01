@@ -293,7 +293,7 @@
   function teamOfMe() { var r = BR(); if (r === "teacher") return myTeamId(); if (r === "student") { var s = KC.student(KC.bdgMe && KC.bdgMe()); return s ? s.team : ""; } return ""; }
   function cnt(arr, key, since, filt) { return (arr || []).filter(function (x) { return ms(x[key || "at"]) > since && (!filt || filt(x)); }).length; }
   var SEC = {
-    h_note: function () { var t = teamOfMe(); return cnt(KC.S.notices, "at", seen("sec:h_note"), function (n) { return !n.team || !t || n.team === t || BR() === "admin"; }); },
+    h_note: function () { if (id === "g10") return 0; var t = teamOfMe(); return cnt(KC.S.notices, "at", seen("sec:h_note"), function (n) { return !n.team || !t || n.team === t || BR() === "admin"; }); },
     h_files: function () { return cnt(KC.S.files, "at", seen("sec:h_files")); },
     h_gal: function () {
       var since = seen("sec:h_gal"), n = cnt(KC.S.gallery, "at", since);
