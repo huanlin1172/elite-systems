@@ -37,6 +37,13 @@
       fr.onerror = function () { rej(fr.error); }; fr.readAsDataURL(file);
     });
   }
+  /* 重要事項提醒附件：啟用 Google 雲端硬碟時單檔 20 MB，否則 650 KB（Firestore 限制） */
+  function remMax() { return KC.cloud && KC.cloud.driveOn && KC.cloud.driveOn() ? 20 * 1048576 : FILE_MAX; }
+  function remUp(rid, fs) {
+    var ok = [], bad = [];
+    return fs.reduce(function (p, f) { return p.then(function () { return readURL(f).then(function (u) { var pid = "rem|" + rid + "|" + KC.uid(); return KCH.put(pid, u).then(function () { ok.push({ pid: pid, name: f.name, size: f.size, type: f.type }); }); }).catch(function () { bad.push(f.name); }); }); }, Promise.resolve())
+      .then(function () { if (bad.length) alert("以下檔案上傳失敗，請重試：\n" + bad.join("\n")); return ok; });
+  }
   function readURL(file) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = function () { rej(fr.error); }; fr.readAsDataURL(file); }); }
   function fmtSize(n) { return n < 1024 ? n + " B" : n < 1048576 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB"; }
   function safeUrl(u) { return /^https?:\/\//i.test(u) ? u : ""; }
@@ -83,18 +90,20 @@
   }
 
   /* ---------- 各區塊 ---------- */
+  (function () { var st = document.createElement("style"); st.textContent = ".remf{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 2px}.remfi{background:rgba(0,0,0,.04);border-radius:8px;padding:3px 8px}.remfi .sm{padding:0 6px;margin-left:2px}label.remadd{cursor:pointer;display:inline-flex;align-items:center}"; document.head.appendChild(st); })();
   function remView(role) {
     var today = KC.today(), isA = role === "admin", rank = { urgent: 0, important: 1, normal: 2 };
     var list = KC.S.reminders.slice().filter(function (r) { return isA || !r.date || r.date >= today; }).sort(function (a, b) {
       return ((b.pinned ? 1 : 0) - (a.pinned ? 1 : 0)) || (rank[a.level] - rank[b.level]) || String(a.date || "9999").localeCompare(String(b.date || "9999"));
     });
     var h = '<div class="card" id="h_rem"><h3>⚠️ 重要事項提醒</h3>';
-    if (isA) h += '<div class="row"><input id="rm_t" placeholder="提醒標題（例：6:30 於校門口集合）" style="flex:1;min-width:200px"><input type="date" id="rm_d"><select id="rm_l">' + LEVELS.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + "</option>"; }).join("") + '</select></div><textarea id="rm_b" placeholder="詳細說明（選填）" style="min-height:56px"></textarea><div class="row"><button class="pri" data-do="hAddRem">新增提醒</button></div>';
+    if (isA) h += '<div class="row"><input id="rm_t" placeholder="提醒標題（例：6:30 於校門口集合）" style="flex:1;min-width:200px"><input type="date" id="rm_d"><select id="rm_l">' + LEVELS.map(function (l) { return '<option value="' + l[0] + '">' + l[1] + "</option>"; }).join("") + '</select></div><textarea id="rm_b" placeholder="詳細說明（選填）" style="min-height:56px"></textarea><div class="row"><label class="mut">📎 附加檔案（可多選，選填）</label><input type="file" id="rm_f" multiple><span class="mut">單檔上限 ' + fmtSize(remMax()) + '</span></div><div class="row"><button class="pri" data-do="hAddRem">新增提醒</button><span class="mut" id="rm_st"></span></div>';
     h += list.map(function (r) {
       var l = lv(r.level), past = r.date && r.date < today;
       return '<div class="nt" style="' + (r.level === "urgent" ? "border-left-color:var(--no)" : r.level === "important" ? "border-left-color:var(--wn)" : "") + (past ? ";opacity:.55" : "") + '">' + (r.pinned ? "📌 " : "") + badge(l[1], l[2]) + " <b>" + E(r.title) + "</b>" + (r.date ? ' <span class="mut">' + E(r.date) + (past ? "（已過）" : "") + "</span>" : "") +
         (r.body ? "<div>" + E(r.body).replace(/\n/g, "<br>") + "</div>" : "") +
-        (isA ? '<div class="row"><button class="sm sec" data-do="hPinRem" data-id="' + E(r.id) + '">' + (r.pinned ? "取消置頂" : "置頂") + '</button><button class="sm dng" data-do="hDelRem" data-id="' + E(r.id) + '">刪除</button></div>' : "") + "</div>";
+        ((r.files || []).length ? '<div class="remf">' + r.files.map(function (f) { return '<span class="remfi">📎 <a href="#" data-do="hRemDl" data-id="' + E(r.id) + '" data-pid="' + E(f.pid) + '">' + E(f.name) + '</a> <small class="mut">' + fmtSize(f.size || 0) + "</small>" + (isA ? ' <button class="sm dng" data-do="hRemFDel" data-id="' + E(r.id) + '" data-pid="' + E(f.pid) + '" title="刪除附件">✕</button>' : "") + "</span>"; }).join("") + "</div>" : "") +
+        (isA ? '<div class="row"><button class="sm sec" data-do="hPinRem" data-id="' + E(r.id) + '">' + (r.pinned ? "取消置頂" : "置頂") + '</button><label class="sm sec remadd">📎 加附件<input type="file" multiple data-hremf="' + E(r.id) + '" style="display:none"></label><button class="sm dng" data-do="hDelRem" data-id="' + E(r.id) + '">刪除</button></div>' : "") + "</div>";
     }).join("") || '<p class="mut">目前沒有提醒事項</p>';
     return h + "</div>";
   }
@@ -183,14 +192,14 @@
     return h;
   }
   function noCrew(role) { return (window.ACT === "g9" && role === "student") || (window.ACT === "g10" && role === "admin"); }   /* G10 行政端首頁不顯示幹部名單（在系統設定的小隊師生名單管理） */
-  function noNote() { return window.ACT === "g10"; }   /* G10：行政／教師／學生首頁都不顯示公告欄位 */
+  function noNote() { return window.ACT === "g10"; }   /* G10：行政／教師／學生首頁都不顯示公告欄位與檔案存放區（檔案改附在重要事項提醒） */
   function hubView(role, me) {
     loadWx(false, function () { KCH._r && KCH._r(); }); loadLib(function () { KCH._r && KCH._r(); });
     if (window.ACT === "g9" && role === "student" && window.KCG9 && KCG9.hubCols)   /* G9 學生端：戰況＋公告分欄；不顯示幹部、花絮 */
       return '<div class="row" style="gap:6px">' + [["h_rem", "提醒"], ["h_note", "戰況／公告"], ["h_wx", "天氣"], ["h_files", "檔案"]].map(function (x) { return '<a class="sm" href="#' + x[0] + '" style="text-decoration:none">' + x[1] + (KC.secBadge ? KC.secBadge(x[0]) : "") + "</a>"; }).join("") + "</div>" +
         remView(role) + KCG9.hubCols(me) + wxView(role) + fileView(role);
-    return '<div class="row" style="gap:6px">' + [["h_rem", "提醒"]].concat(noNote() ? [] : [["h_note", "公告"]]).concat([["h_wx", "天氣"]]).concat(RO(role) || noCrew(role) ? [] : [["h_crew", "幹部"]]).concat([["h_gal", window.ACT === "g10" ? "行前訓練花絮" : "花絮"], ["h_files", "檔案"]]).map(function (x) { return '<a class="sm" href="#' + x[0] + '" style="text-decoration:none">' + x[1] + (KC.secBadge ? KC.secBadge(x[0]) : "") + "</a>"; }).join("") + "</div>" +
-      remView(role) + (noNote() ? "" : noteView(role, me)) + wxView(role) + (noCrew(role) ? "" : crewView(role, me)) + galView(role, me) + fileView(role);
+    return '<div class="row" style="gap:6px">' + [["h_rem", "提醒"]].concat(noNote() ? [] : [["h_note", "公告"]]).concat([["h_wx", "天氣"]]).concat(RO(role) || noCrew(role) ? [] : [["h_crew", "幹部"]]).concat([["h_gal", window.ACT === "g10" ? "行前訓練花絮" : "花絮"]]).concat(noNote() ? [] : [["h_files", "檔案"]]).map(function (x) { return '<a class="sm" href="#' + x[0] + '" style="text-decoration:none">' + x[1] + (KC.secBadge ? KC.secBadge(x[0]) : "") + "</a>"; }).join("") + "</div>" +
+      remView(role) + (noNote() ? "" : noteView(role, me)) + wxView(role) + (noCrew(role) ? "" : crewView(role, me)) + galView(role, me) + (noNote() ? "" : fileView(role));
   }
 
   /* ---------- 掛載與事件 ---------- */
@@ -199,8 +208,17 @@
     c.TABS.unshift(["hub", "🏠 首頁"]); c.V.hub = function () { return hubView(role, c.me()); };
     var who = function () { var m = c.me(); return role === "student" ? { by: m.name, id: m.id, role: "student" } : { by: role === "teacher" ? "老師" : "行政", id: "", role: role }; };
     var H = {
-      hAddRem: function () { var t = $("rm_t").value.trim(); if (!t) return alert("請輸入提醒標題"); KC.S.reminders.push({ id: KC.uid(), title: t, body: $("rm_b").value.trim(), date: $("rm_d").value, level: $("rm_l").value, pinned: false, at: stamp() }); c.done(); },
-      hDelRem: function (d) { KC.S.reminders = KC.S.reminders.filter(function (r) { return r.id !== d.id; }); c.done(); },
+      hAddRem: function () {
+        var t = $("rm_t").value.trim(); if (!t) return alert("請輸入提醒標題");
+        var fs = [].slice.call(($("rm_f") || {}).files || []), big = fs.filter(function (f) { return f.size > remMax(); });
+        if (big.length) return alert("這些檔案超過 " + fmtSize(remMax()) + "：\n" + big.map(function (f) { return f.name; }).join("\n") + "\n請改小或改存雲端硬碟後在說明貼連結。");
+        var r = { id: KC.uid(), title: t, body: $("rm_b").value.trim(), date: $("rm_d").value, level: $("rm_l").value, pinned: false, at: stamp(), files: [] };
+        var st = $("rm_st"); if (fs.length && st) st.textContent = "⏳ 上傳附件中…（" + fs.length + " 個）";
+        remUp(r.id, fs).then(function (ok) { c.sync(); r.files = ok; KC.S.reminders.push(r); c.done(); });
+      },
+      hDelRem: function (d) { var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0]; if (r && (r.files || []).length && !confirm("刪除這則提醒和它的 " + r.files.length + " 個附件？")) return; (r && r.files || []).forEach(function (f) { KCH.del(f.pid); }); KC.S.reminders = KC.S.reminders.filter(function (r) { return r.id !== d.id; }); c.done(); },
+      hRemFDel: function (d) { if (!confirm("刪除這個附件？")) return; var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0]; if (!r) return; KCH.del(d.pid); r.files = (r.files || []).filter(function (f) { return f.pid !== d.pid; }); c.done(); },
+      hRemDl: function (d, el, ev) { if (ev) ev.preventDefault(); var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0], f = r && (r.files || []).filter(function (x) { return x.pid === d.pid; })[0]; if (!f) return; el.textContent = "⏳ " + f.name; KCH.get(f.pid).then(function (u) { el.textContent = f.name; if (!u) return alert("找不到檔案內容"); dl(u, f.name); }); },
       hPinRem: function (d) { var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0]; if (r) r.pinned = !r.pinned; c.done(); },
       hAddNote: function () { var t = $("hn_t").value.trim(); if (!t) return; KC.S.notices.push({ id: KC.uid(), text: t, team: "", at: stamp() }); c.done(); },
       hDelNote: function (d) { KC.S.notices = KC.S.notices.filter(function (n) { return n.id !== d.id; }); c.done(); },
@@ -273,6 +291,12 @@
             return KCH.put(pid, r[0]).then(function () { ok.push({ id: id, pid: pid, thumb: r[1], caption: cap.trim(), by: me.by, byId: me.id, byRole: me.role, at: stamp() }); });
           }).catch(function () { bad++; });
         })).then(function () { c.sync(); ok.forEach(function (g) { KC.S.gallery.push(g); }); c.done(); if (bad) alert(bad + " 個檔案無法上傳（非圖片或讀取失敗）"); });
+      }
+      if (t.dataset.hremf) {
+        var rid = t.dataset.hremf, fs = [].slice.call(t.files), big = fs.filter(function (f) { return f.size > remMax(); });
+        if (big.length) { t.value = ""; return alert("這些檔案超過 " + fmtSize(remMax()) + "：\n" + big.map(function (f) { return f.name; }).join("\n")); }
+        var lab = t.parentNode; if (lab) lab.firstChild.textContent = "⏳ 上傳中…";
+        remUp(rid, fs).then(function (ok) { c.sync(); var r = KC.S.reminders.filter(function (x) { return x.id === rid; })[0]; if (!r) return; r.files = (r.files || []).concat(ok); c.done(); });
       }
       if (t.dataset.hfile) {
         var f = t.files[0]; if (f.size > FILE_MAX) { t.value = ""; return alert("檔案超過 " + Math.round(FILE_MAX / 1024) + " KB，請改存雲端硬碟再用「加入連結」"); }

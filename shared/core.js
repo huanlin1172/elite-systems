@@ -142,7 +142,7 @@
   function dtop() { return (DTOP[id] || [String(cfg.name || id).replace(/\s+/g, "")])[0]; }
   KC.driveFolder = function (pid) {
     var a = String(pid).split("|"), k = a[0], pre = (DTOP[id] || [0, id.toUpperCase()])[1];
-    var M = { hb: "行政長手冊", pa: "補訓申請文件", lv: "請假證明", g: "活動花絮", f: "檔案區", chat: "CALL OUT照片語音", clue: "限時任務題目圖", ref: "題庫圖片", clueImg: "題庫圖片", introImg: "題庫圖片", tipImg: "題庫圖片", afterImg: "題庫圖片" };
+    var M = { rem: "重要事項附件", hb: "行政長手冊", pa: "補訓申請文件", lv: "請假證明", g: "活動花絮", f: "檔案區", chat: "CALL OUT照片語音", clue: "限時任務題目圖", ref: "題庫圖片", clueImg: "題庫圖片", introImg: "題庫圖片", tipImg: "題庫圖片", afterImg: "題庫圖片" };
     var name = k === "dp" ? ({ eco: "環保長", info: "資訊長" }[a[1]] || "幹部" + a[1]) : M[k] || (a.length >= 3 ? "闖關上傳" : "其他");
     return pre + name;
   };
