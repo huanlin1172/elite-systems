@@ -220,7 +220,15 @@
     if (CLOUD) { cloudSave(); return; }
     try { localStorage.setItem(KEY, JSON.stringify(KC.S)); } catch (e) { alert("儲存失敗，瀏覽器儲存空間可能已滿"); }
   };
-  KC.reload = function () { KC.S = CLOUD ? build() : loadLocal(); return KC.S; };
+  /* G10：小隊一律以代碼顯示（1001-1、10A-1），依 g10/crew.js 的班級順序計算 */
+  KC.tcode = function (x) {
+    var no = x && typeof x === "object" ? x.no : +String(x == null ? "" : x).replace(/^t/, ""), D = window.G10_CREW;
+    var t = D && D.teams.filter(function (y) { return y.no === no; })[0];
+    if (!t) return "第 " + no + " 小隊";
+    return t.cls + "-" + D.teams.filter(function (y) { return y.cls === t.cls && y.no <= t.no; }).length;
+  };
+  function g10names(S) { if (id === "g10" && window.G10_CREW && S && S.teams) S.teams.forEach(function (t) { if (/^t\d+$/.test(t.id)) t.name = KC.tcode(t.id); }); return S; }
+  KC.reload = function () { KC.S = g10names(CLOUD ? build() : loadLocal()); return KC.S; };
   KC.norm = norm;
   KC.reset = function () { KC.S = fresh(); KC.save(); };
   KC.localData = function () { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };

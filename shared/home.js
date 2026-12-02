@@ -138,7 +138,7 @@
       var m = A["info:pt" + (i + 1)] || {}, ks = Object.keys(m).filter(function (k) { return (m[k].list || []).length; }).sort(function (a, b) { return +a.slice(1) - +b.slice(1); }), n = 0;
       ks.forEach(function (k) { n += m[k].list.length; }); tot += n;
       body += "<h4>第 " + (i + 1) + " 次行前訓練 <small class=\"mut\">" + d + "　" + n + " 張</small></h4>" + (ks.length ? ks.map(function (k) {
-        return '<div style="margin-bottom:6px"><b>第 ' + E(k.slice(1)) + ' 小隊</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:4px">' + m[k].list.map(function (p) {
+        return '<div style="margin-bottom:6px"><b>' + E(KC.tcode(k)) + '</b><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-top:4px">' + m[k].list.map(function (p) {
           return '<img src="' + E(p.thumb) + '" alt="" data-do="hTpView" data-pid="' + E(p.pid) + '" data-th="' + E(p.thumb) + '" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer">'; }).join("") + "</div></div>";
       }).join("") : '<p class="mut">尚無照片</p>');
     });

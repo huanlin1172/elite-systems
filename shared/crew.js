@@ -6,7 +6,7 @@ var KCW = (function () {
   var ROLES = [["leader", "小隊長", "🧭"], ["vice", "副小隊長", "🤝"], ["eco", "環保長", "🌱"], ["info", "資訊長", "📷"], ["admin", "行政長", "📋"]];
   var ui = { cls: "", q: "", t: "" };
   function classes() { var o = []; D.teams.forEach(function (t) { if (o.indexOf(t.cls) < 0) o.push(t.cls); }); return o; }
-  function teamName(t) { return "第 " + t.no + " 小隊"; }
+  function teamName(t) { return KC.tcode(t); }   /* 小隊以代碼顯示，例 1001-1 */
   function hbOf() { return null; }   /* 已取消「手冊編輯」職務 */
   function cadreHtml(t, meName, meId) {
     var rows = ROLES.map(function (r) {
@@ -14,7 +14,7 @@ var KCW = (function () {
       return "<tr" + (me ? ' class="gme"' : "") + "><td>" + r[2] + " " + r[1] + '</td><td><b>' + E(n || "—") + "</b>" + (me ? ' <span class="badge ok">你</span>' : "") + '</td><td class="mut">' + E(id || "") + '</td><td class="mut gduty">' + E(D.duties[r[0]] || "") + "</td></tr>";
     }).join("");
     var h = hbOf(t);
-    if (h) { var me2 = h.name === meName || (h.id && h.id === meId); rows += "<tr" + (me2 ? ' class="gme"' : "") + "><td>📖 手冊編輯<br><small class=\"mut\">（" + E(t.cls) + " 班）</small></td><td><b>" + E(h.name) + "</b>" + (me2 ? ' <span class="badge ok">你</span>' : "") + (h.team && h.team !== t.no ? ' <small class="mut">第 ' + h.team + " 小隊</small>" : "") + '</td><td class="mut">' + E(h.id) + '</td><td class="mut gduty">' + E(D.duties.handbook) + "</td></tr>"; }
+    if (h) { var me2 = h.name === meName || (h.id && h.id === meId); rows += "<tr" + (me2 ? ' class="gme"' : "") + "><td>📖 手冊編輯<br><small class=\"mut\">（" + E(t.cls) + " 班）</small></td><td><b>" + E(h.name) + "</b>" + (me2 ? ' <span class="badge ok">你</span>' : "") + (h.team && h.team !== t.no ? ' <small class="mut">' + KC.tcode(h.team) + "</small>" : "") + '</td><td class="mut">' + E(h.id) + '</td><td class="mut gduty">' + E(D.duties.handbook) + "</td></tr>"; }
     return '<div class="scroll"><table class="gt"><tr><th>職務</th><th>姓名</th><th>學號</th><th class="gduty">職掌</th></tr>' + rows + "</table></div>";
   }
   function teamCard(t, o) {
@@ -63,12 +63,12 @@ var KCW = (function () {
     var head = '<div class="card"><div class="row"><select data-do="wCls"><option value="">全部班級</option>' + cs.map(function (c) { return '<option' + (c === ui.cls ? " selected" : "") + ">" + E(c) + "</option>"; }).join("") + '</select>' +
       '<input id="wq" placeholder="搜尋姓名／老師" value="' + E(ui.q) + '" style="width:150px"><button class="sec" data-do="wSearch">搜尋</button><button class="sec" data-do="wExp">匯出 CSV</button><button class="sec" data-do="wSeed">依原始名單補齊</button></div>' +
       '<p class="mut">共 ' + D.teams.length + " 個小隊、" + S.students.filter(function (s) { return s.team; }).length + " 位學生（未編組 " + out.length + " 人）。每位學生可直接指定職務、換到其他小隊，或移出小隊；幹部換隊或移出後，該職務會自動空缺，可再指派其他人。</p></div>";
-    var pw = '<details class="card wfold"' + (wOpen.pw ? " open" : "") + ' data-wn="pw"><summary><b>🔑 小隊編號與登入密碼</b> <span class="mut">（點此展開）</span></summary><p class="mut">學生端、教師端登入都要選身分並輸入小隊密碼（預設＝小隊編號去掉橫線，例如 10011）。登入後每位學生、每位教師可自行修改<b>個人密碼</b>；此處是「預設密碼」。個人密碼忘記時，請到「系統設定」→「重設密碼」。</p><div class="scroll"><table class="gt"><tr><th>小隊</th><th>編號</th><th>老師</th><th>學生密碼</th><th>教師密碼</th></tr>' + D.teams.filter(function (t) { return !ui.cls || t.cls === ui.cls; }).map(function (t) { return "<tr><td>第 " + t.no + " 隊</td><td>" + E(codeOf(t)) + "</td><td>" + E(t.teacher) + '</td><td><code>' + E(pwS(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="pw">改</button></td><td><code>' + E(pwT(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="tpw">改</button></td></tr>'; }).join("") + "</table></div></details>";
+    var pw = '<details class="card wfold"' + (wOpen.pw ? " open" : "") + ' data-wn="pw"><summary><b>🔑 小隊編號與登入密碼</b> <span class="mut">（點此展開）</span></summary><p class="mut">學生端、教師端登入都要選身分並輸入小隊密碼（預設＝小隊編號去掉橫線，例如 10011）。登入後每位學生、每位教師可自行修改<b>個人密碼</b>；此處是「預設密碼」。個人密碼忘記時，請到「系統設定」→「重設密碼」。</p><div class="scroll"><table class="gt"><tr><th>小隊</th><th>老師</th><th>學生密碼</th><th>教師密碼</th></tr>' + D.teams.filter(function (t) { return !ui.cls || t.cls === ui.cls; }).map(function (t) { return "<tr><td>" + E(codeOf(t)) + "</td><td>" + E(t.teacher) + '</td><td><code>' + E(pwS(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="pw">改</button></td><td><code>' + E(pwT(t)) + '</code> <button class="sm sec" data-do="wPw" data-n="' + t.no + '" data-k="tpw">改</button></td></tr>'; }).join("") + "</table></div></details>";
     var cards = list.map(function (t) {
       var ms = S.students.filter(function (x) { return x.team === "t" + t.no; }), ord = {}; ROLES.forEach(function (r, i) { ord[t.roles[r[0]]] = i + 1; });
       ms.sort(function (a, b) { return (ord[a.name] || 99) - (ord[b.name] || 99); });
       var op = ui.q || wOpen[t.no];
-      return '<details class="card wfold" data-wn="' + t.no + '"' + (op ? " open" : "") + '><summary><b>' + teamName(t) + '</b> <span class="mut">' + E(codeOf(t)) + "　" + E(t.cls) + "　小隊老師：" + E(t.teacher) + "　隊員 " + ms.length + " 人" + (t.roles.leader ? "　小隊長：" + E(t.roles.leader) : "") + '</span></summary>' +
+      return '<details class="card wfold" data-wn="' + t.no + '"' + (op ? " open" : "") + '><summary><b>' + teamName(t) + '</b> <span class="mut">' + E(t.cls) + " 班　小隊老師：" + E(t.teacher) + "　隊員 " + ms.length + " 人" + (t.roles.leader ? "　小隊長：" + E(t.roles.leader) : "") + '</span></summary>' +
         '<div class="row" style="margin:8px 0 4px"><button class="sm sec" data-do="wTeacher" data-n="' + t.no + '">改老師</button></div><div class="scroll"><table class="gt"><tr><th>姓名</th><th>班級</th><th>學號</th><th>職務</th><th>換隊</th><th></th></tr>' + (ms.map(function (s) { return stuLine(s, t); }).join("") || '<tr><td colspan="6" class="mut">尚無隊員</td></tr>') + "</table></div>" +
         '<div class="row" style="margin-top:8px"><input id="wa_n' + t.no + '" placeholder="姓名" style="width:110px"><input id="wa_c' + t.no + '" placeholder="班級" value="' + E(t.cls) + '" style="width:90px"><input id="wa_i' + t.no + '" placeholder="學號（選填）" style="width:130px"><button class="pri" data-do="wAdd" data-n="' + t.no + '">＋ 新增隊員</button></div></details>';
     }).join("");
@@ -229,7 +229,7 @@ var KCW = (function () {
       return "<tr" + (mine ? ' class="gme"' : "") + "><td>" + E(s.name) + (mine ? ' <span class="badge ok">你</span>' : "") + (rl ? ' <small class="mut">' + E(rl) + "</small>" : "") + "</td>" +
         ses.map(function (x) { var a = abbr(KC.statusFor(x, s)); return '<td style="text-align:center"><span class="badge ' + a[1] + '">' + a[0] + "</span></td>"; }).join("") + "</tr>";
     }).join("");
-    return '<div class="card"><h3>' + teamName(t) + ' <small class="mut">' + E(codeOf(t)) + "　小隊老師：" + E(t.teacher) + "</small></h3>" + cadreHtml(t, me && me.name, me && me.id) + "</div>" +
+    return '<div class="card"><h3>' + teamName(t) + ' <small class="mut">小隊老師：' + E(t.teacher) + "</small></h3>" + cadreHtml(t, me && me.name, me && me.id) + "</div>" +
       '<div class="card"><h3>小隊名單與出缺席（' + mem.length + ' 人）</h3><div class="scroll"><table class="gt"><tr><th>姓名</th>' + ses.map(function (x) { return '<th style="text-align:center;font-size:12px">' + E(KC.md(x.date)) + "<br>" + E(x.title) + "</th>"; }).join("") + "</tr>" +
       (rows || '<tr><td class="mut">尚無名單</td></tr>') + '</table></div><p class="mut">✔ 出席　遲 遲到　假 請假　缺 缺席　– 未點名（只顯示最近 ' + au.n + " 場）</p></div>";
   }
