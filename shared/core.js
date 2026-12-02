@@ -66,7 +66,9 @@
     }
     return m;
   }
+  var mine = {};   /* 這個畫面目前 KC.S 所根據的雲端版本（路徑 → 內容）；存檔時只寫自己改過的欄位，避免舊畫面覆蓋別人剛存的資料 */
   function build() {
+    mine = Object.assign({}, snap);
     var S = fresh(), g = function (c) { return cache[c] || {}; };
     var list = function (c) {
       return Object.keys(g(c)).map(function (k) { return g(c)[k]; }).sort(function (a, b) { return ((a._i || 0) - (b._i || 0)) || (String(a.id) < String(b.id) ? -1 : 1); })
@@ -93,13 +95,27 @@
   }
   function cloudSave() {
     var next = flatten(KC.S), ops = [], p, j;
-    for (p in next) { j = canon(next[p]); if (snap[p] !== j) { var v = JSON.parse(JSON.stringify(next[p])), s = split(p); (cache[s[0]] = cache[s[0]] || {})[s[1]] = v; snap[p] = j; ops.push({ p: p, v: v }); } }
-    Object.keys(snap).forEach(function (p) { if (!(p in next)) { var s = split(p); if (cache[s[0]]) delete cache[s[0]][s[1]]; delete snap[p]; ops.push({ p: p, del: true }); } });
+    var isObj = function (x) { return x && typeof x === "object" && !Array.isArray(x); };
+    for (p in next) {
+      j = canon(next[p]); if (mine[p] === j) continue;             /* 這個畫面沒改這筆 → 不寫（就算雲端已被別人更新） */
+      var v = JSON.parse(JSON.stringify(next[p])), sp = split(p), cur = cache[sp[0]] && cache[sp[0]][sp[1]];
+      if (isObj(v) && isObj(cur) && snap[p] !== mine[p]) {   /* 別人同時改過（或剛建立）同一筆 → 只套用我改過的欄位到最新版本上 */
+        var b0 = mine[p] != null ? JSON.parse(mine[p]) : {}, m = JSON.parse(JSON.stringify(cur)), k;
+        for (k in v) if (canon(v[k]) !== canon(b0[k])) m[k] = v[k];
+        for (k in b0) if (!(k in v)) delete m[k];
+        v = m;
+      }
+      mine[p] = j;
+      var cj = canon(v); if (snap[p] === cj) continue;
+      (cache[sp[0]] = cache[sp[0]] || {})[sp[1]] = v; snap[p] = cj; ops.push({ p: p, v: v });
+    }
+    Object.keys(mine).forEach(function (p) { if (!(p in next)) { delete mine[p]; if (p in snap) { var s = split(p); if (cache[s[0]]) delete cache[s[0]][s[1]]; delete snap[p]; ops.push({ p: p, del: true }); } } });   /* 只刪自己畫面上刪掉的；別人新建的不動 */
     for (var i = 0; i < ops.length; i += 400) {
       var b = db.batch();
       ops.slice(i, i + 400).forEach(function (o) { if (o.del) b.delete(ref(o.p)); else b.set(ref(o.p), o.v); });
       b.commit().catch(cloudFail);
     }
+    if (ops.some(function (o) { return o.v && isObj(o.v) && mine[o.p] !== canon(o.v); })) scheduleRerender();   /* 合併了別人的資料 → 稍後重畫 */
   }
   function loadScript(src) { return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = function () { rej(new Error("無法載入 Firebase 元件（請確認網路）")); }; document.head.appendChild(s); }); }
   var rt = null, changed = {};
