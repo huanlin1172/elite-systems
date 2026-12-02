@@ -246,11 +246,16 @@ var KCW = (function () {
     if (window.KCD && KCD.ensureSessions && KCD.ensureSessions()) KC.save();
     var S = KC.S, ss = KC.signed().filter(function (s) { return s.team; }), N = ss.length, today = KC.today();
     var rows = S.sessions.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (x) {
-      var c = { 出席: 0, 遲到: 0, 請假: 0, 缺席: 0, "": 0 }; ss.forEach(function (s) { c[KC.statusFor(x, s)]++; });
-      var marked = N - c[""], rate = pct(c.出席 + c.遲到, marked);
-      return "<tr><td>" + E(x.date) + "</td><td>" + E(x.title) + "</td><td>" + c.出席 + "</td><td>" + c.遲到 + "</td><td>" + c.請假 + "</td><td>" + (c.缺席 ? "<b style=\"color:#d9534f\">" + c.缺席 + "</b>" : 0) + "</td><td>" + (marked ? c[""] : '<span class="mut">未點名</span>') + "</td><td>" + (rate == null ? "–" : rate + "%") + "</td></tr>";
+      var c = { 出席: 0, 遲到: 0, 請假: 0, 缺席: 0, "": 0 }, pend = 0, no = KC.sessNo(x);
+      ss.forEach(function (s) {
+        var v = KC.statusFor(x, s);
+        if ((v === "" || v === "缺席") && no && S.leaves.some(function (l) { return l.sid === s.id && l.kind === "pt" && +l.n === no && l.status === "pending"; })) { v = "請假"; pend++; }   /* 已送出、待審核的假單也算請假 */
+        c[v]++;
+      });
+      var called = c.出席 + c.遲到 + c.缺席, marked = N - c[""], rate = called ? pct(c.出席 + c.遲到, marked) : null;
+      return "<tr><td>" + E(x.date) + "</td><td>" + E(x.title) + "</td><td><b>" + N + "</b></td><td>" + c.出席 + "</td><td>" + c.遲到 + "</td><td>" + c.請假 + (pend ? '<br><small class="mut">待審 ' + pend + "</small>" : "") + "</td><td>" + (c.缺席 ? "<b style=\"color:#d9534f\">" + c.缺席 + "</b>" : 0) + "</td><td>" + (called ? c[""] : '<span class="mut">未點名</span>') + "</td><td>" + (rate == null ? "–" : rate + "%") + "</td></tr>";
     }).join("");
-    var h = '<div class="card"><h3>📅 每次訓練出缺席（受點名 ' + N + ' 人）</h3><div class="scroll"><table class="gt"><tr><th>日期</th><th>場次</th><th>出席</th><th>遲到</th><th>請假</th><th>缺席</th><th>未點</th><th>出席率</th></tr>' + (rows || '<tr><td colspan="8" class="mut">尚無場次</td></tr>') + '</table></div><p class="mut">出席率＝（出席＋遲到）÷ 已點名人數。</p></div>';
+    var h = '<div class="card"><h3>📅 每次訓練出缺席（受點名 ' + N + ' 人）</h3><div class="scroll"><table class="gt"><tr><th>日期</th><th>場次</th><th>應到</th><th>出席</th><th>遲到</th><th>請假</th><th>缺席</th><th>未點</th><th>出席率</th></tr>' + (rows || '<tr><td colspan="9" class="mut">尚無場次</td></tr>') + '</table></div><p class="mut">請假＝已核准＋待審核的行前訓練假單（已退回的不算），與「行訓請假審核」同步。應到＝已編入小隊的學生人數。出席率＝（出席＋遲到）÷ 已點名或已請假人數。</p></div>';
     if (window.KCG && KCG.stats) {
       var st = KCG.stats(), items = KCG.ALL.map(function (k) { var o = st.items[k]; return { k: k, who: o.who || [], miss: o.miss, total: o.total, ok: o.total ? Math.round((o.total - o.miss) * 100 / o.total) : null }; });
       h += '<div class="card"><h3>🧰 各項裝備備齊率</h3>' + (st.sess.length ? '<div class="scroll"><table class="gt"><tr><th>品項</th><th>備齊率</th><th></th><th>未帶人次</th></tr>' + items.map(function (o) { return "<tr><td>" + E(KCG.NAME[o.k]) + "</td><td><b>" + (o.ok == null ? "–" : o.ok + "%") + "</b></td><td style=\"width:40%\">" + bar(o.ok, o.ok != null && o.ok < 90) + '</td><td><span title="' + E(o.who.join("、")) + '" style="cursor:help;border-bottom:1px dotted">' + o.miss + "</span>／" + o.total + "</td></tr>"; }).join("") + "</table></div>" +
