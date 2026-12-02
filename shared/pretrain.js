@@ -301,7 +301,7 @@ var KCP = (function () {
         var F = [["", "全部"], ["pend", "待審核（" + pend.filter(isPT).length + "）"], ["todo", "補訓未完成（" + todo.length + "）"], ["ok", "已核准"], ["rej", "已退回"]];
         var sel = all.filter(function (l) { return l.id === lvSel; })[0];
         return '<div class="card"><div class="row"><select data-do="lvTeam"><option value="">全部' + E(KC.cfg.unit || "小隊") + "</option>" + KC.S.teams.map(function (t) { return '<option value="' + t.id + '"' + (lvF.team === t.id ? " selected" : "") + ">" + E(t.name) + "</option>"; }).join("") + '</select></div><div class="seg" style="margin-top:6px;flex-wrap:wrap">' + F.map(function (f) { return '<button class="' + (lvF.st === f[0] ? "on s2" : "") + '" data-do="lvSt" data-v="' + f[0] + '">' + f[1] + "</button>"; }).join("") + "</div>" + lvSum(P) + "</div>" +
-          lvGrid(P, { label: function (l) { var st = KC.student(l.sid) || { name: l.sid }, t = KC.team(st.team); return "<b>" + E(st.name) + "</b><small>" + E(t ? t.name.replace(/\s+/g, "").replace("小隊", "隊") : "") + "・" + E(String(l.type).replace(/（.*）/, "")) + "</small>"; } }) +
+          lvGrid(P, { label: lvWho }) +
           (sel ? '<div id="lvDet"><div class="row" style="justify-content:flex-end"><button class="sm sec" data-do="lvPick" data-id="">收合</button></div>' + card(sel, true) + "</div>" : '<div class="card"><p class="mut">點上方假單可查看內容、核准或退回。</p></div>') +
           (all.filter(function (l) { return !isPT(l); }).length ? '<div class="card"><h3>其他請假</h3>' + all.filter(function (l) { return !isPT(l); }).map(function (l) { return card(l, true); }).join("") + "</div>" : "");
       })();
@@ -336,9 +336,12 @@ var KCP = (function () {
   function lvCol(l) { return l.status === "approved" ? "#2e9e5b" : l.status === "rejected" ? "#d9534f" : "#e0a21b"; }
   function lvSt(l) { return l.status === "approved" ? (l.done ? "已核准・補訓完成" : "已核准") : l.status === "rejected" ? "已退回" : !l.img ? "待上傳紙本" : "待審核"; }
   /* 依行前訓練場次分欄：L＝假單、o.label(l)＝色塊上的名字、o.isNew(l)＝是否標「新」、o.none＝沒有假單時的文字 */
+  /* 依小隊順序（1001-1、1001-2…1002、10A…10E）排列，同隊再依姓名 */
+  function lvOrd(a, b) { var sa = KC.student(a.sid) || {}, sb = KC.student(b.sid) || {}, ta = +String(sa.team || "t999").replace(/\D/g, "") || 999, tb = +String(sb.team || "t999").replace(/\D/g, "") || 999; return ta - tb || String(sa.name || "").localeCompare(String(sb.name || ""), "zh-Hant"); }
+  function lvWho(l) { var st = KC.student(l.sid) || { name: l.sid }, t = KC.team(st.team); return '<span class="lvt">' + E(t ? t.name : "未編組") + "</span><b>" + E(st.name) + "</b><i class=\"lvbr\"></i><small title=\"" + E(l.type + (l.byAdmin ? "（行政依口頭通知代建）" : "")) + "\">" + (l.byAdmin ? "📞 " : "") + E(String(l.type).replace(/（.*）/, "").replace(/^活動當日/, "")) + "</small>"; }
   function lvGrid(L, o) {
     var h = ""; for (var n = 1; n <= C.n; n++) {
-      var ls = L.filter(function (l) { return +l.n === n; }), d = sessDate(n);
+      var ls = L.filter(function (l) { return +l.n === n; }).sort(lvOrd), d = sessDate(n);
       h += '<div class="lvc"><div class="lvh"><b>第 ' + n + " 次" + E(C.noun) + "</b><small>" + E(d || "") + "</small><span>" + (ls.length ? ls.length + " " + (o.unit || "人請假") : o.none || "無人請假") + "</span></div>" +
         (ls.map(function (l) {
           return '<button class="lvp' + (lvSel === l.id ? " on" : "") + '" style="border-left-color:' + lvCol(l) + '" data-do="lvPick" data-id="' + l.id + '">' + (o.isNew && o.isNew(l) ? '<i class="lvnew">新</i>' : "") + o.label(l) + '<em style="background:' + lvCol(l) + '">' + lvSt(l) + "</em></button>";
@@ -352,7 +355,7 @@ var KCP = (function () {
   }
   function notifView() {
     var m = seenMap(), L = teamLeaves();
-    var grid = lvGrid(L, { label: function (l) { var s = KC.student(l.sid) || { name: l.sid }; return "<b>" + E(s.name) + "</b><small>" + E(String(l.type).replace(/（.*）/, "")) + "</small>"; }, isNew: function (l) { return m[l.id] !== sig(l); } });
+    var grid = lvGrid(L, { label: lvWho, isNew: function (l) { return m[l.id] !== sig(l); } });
     var col = lvCol;
     var sel = L.filter(function (l) { return l.id === lvSel; })[0], det = "";
     if (sel) {
@@ -403,7 +406,7 @@ var KCP = (function () {
   function mount(role, ctx) {
     if (!C) return;
     NROLE = role;
-      if (!document.getElementById("lvCss")) { var cs = document.createElement("style"); cs.id = "lvCss"; cs.textContent = ".lvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:10px 0}.lvc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.lvh{display:flex;flex-direction:column;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}.lvh small{opacity:.65}.lvh span{font-size:12px;margin-top:2px}.lvp{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line);border-left:6px solid #ccc;border-radius:8px;background:#fafafa;padding:6px 8px;margin:4px 0;cursor:pointer;position:relative;font-size:14px}.lvp small{opacity:.7;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lvp em{font-style:normal;color:#fff;border-radius:99px;padding:1px 7px;font-size:12px;white-space:nowrap}.lvp.on{outline:2px solid var(--ac,#1b6f8c)}.lvnew{position:absolute;top:-7px;right:-4px;background:#d9534f;color:#fff;font-style:normal;font-size:11px;border-radius:99px;padding:0 6px}"; document.head.appendChild(cs); }
+      if (!document.getElementById("lvCss")) { var cs = document.createElement("style"); cs.id = "lvCss"; cs.textContent = ".lvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;margin:10px 0}.lvc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}.lvh{display:flex;flex-direction:column;align-items:center;border-bottom:1px solid var(--line);padding-bottom:6px;margin-bottom:6px}.lvh small{opacity:.65}.lvh span{font-size:12px;margin-top:2px}.lvp{display:flex;align-items:center;gap:6px;width:100%;text-align:left;border:1px solid var(--line);border-left:6px solid #ccc;border-radius:8px;background:#fafafa;padding:6px 8px;margin:4px 0;cursor:pointer;position:relative;font-size:14px}.lvp{flex-wrap:wrap;row-gap:3px}.lvp b{white-space:nowrap}.lvp .lvbr{flex-basis:100%;height:0}.lvp small{opacity:.75;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lvp .lvt{background:#eef2f7;color:#34506b;border-radius:6px;padding:0 6px;font-size:12px;font-weight:700;white-space:nowrap}.lvp em{font-style:normal;color:#fff;border-radius:99px;padding:1px 7px;font-size:12px;white-space:nowrap}.lvp.on{outline:2px solid var(--ac,#1b6f8c)}.lvnew{position:absolute;top:-7px;right:-4px;background:#d9534f;color:#fff;font-style:normal;font-size:11px;border-radius:99px;padding:0 6px}"; document.head.appendChild(cs); }
       ctx.H.lvPick = function (d) { lvSel = d.id || ""; ctx.render(); if (lvSel) setTimeout(function () { var e = document.getElementById("lvDet"); if (e) e.scrollIntoView({ behavior: "smooth", block: "start" }); }, 50); };
       ctx.H.lvTeam = function (d, el) { lvF.team = el.value; ctx.render(); };
       ctx.H.lvSt = function (d) { lvF.st = d.v; ctx.render(); };
