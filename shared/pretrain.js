@@ -426,7 +426,7 @@ var KCP = (function () {
     if (role === "admin") {
       document.addEventListener("toggle", function (e) { if (e.target && e.target.id === "admnew") admNew.open = e.target.open; }, true);
       var keep = function () { var g = function (i) { var e = document.getElementById(i); return e ? e.value : ""; }; admNew.sid = g("an_s"); admNew.n = g("an_n"); admNew.type = g("an_t"); var r = document.querySelector("input[name=an_st]:checked"); if (r) admNew.st = r.value; };
-      ctx.H.admNT = function (d, el) { keep(); admNew.team = el.value; admNew.sid = ""; ctx.render(); };
+      ctx.H.admNT = function (d, el) { keep(); admNew.open = true; admNew.team = el.value; admNew.sid = ""; ctx.render(); };
       ctx.H.admNew = function () {
         keep(); var g = function (i) { var e = document.getElementById(i); return e ? e.value.trim() : ""; }, a = admNew;
         if (!a.team) return alert("請選擇小隊"); if (!a.sid) return alert("請選擇學生"); if (!a.n) return alert("請選擇請假場次"); if (!a.type) return alert("請選擇假別");

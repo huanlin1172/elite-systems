@@ -16,7 +16,7 @@
   V.home = function () {
     var signed = KC.signed().length, teamed = KC.signed().filter(function (s) { return s.team; }).length;
     return '<div class="grid">' +
-      [["名單人數", S.students.length], ["已報名", signed], ["已編組", teamed], ["點名場次", S.sessions.length], ["待審請假", pendingLeaves().length]]
+      [["名單人數", S.students.length], ["已報名", signed], ["已編組", teamed], ["點名場次", S.sessions.length], [(function () { var np = G10 ? S.leaves.filter(function (l) { return l.status === "pending" && !l.img; }).length : 0; return "待審請假" + (np ? "（其中待上傳紙本 " + np + "）" : ""); })(), S.leaves.filter(function (l) { return l.status === "pending"; }).length]]
         .map(function (x) { return '<div class="stat"><b>' + x[1] + "</b><span>" + x[0] + "</span></div>"; }).join("") + "</div>" +
       '<div class="card" style="margin-top:12px"><h3>建議流程</h3><p class="mut">① 於「學員名單」匯入學生 → ② 「報名管理」開放報名 → ③ 「' + cfg.unit +
       '管理」自動編組 → ④ 「系統設定」→「' + ATTN + '」建立場次，教師端即可點名 → ⑤ 學生於學生端提出請假，由「請假審核」處理。</p></div>';
