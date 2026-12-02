@@ -314,6 +314,7 @@
   if (window.KCQ) KCQ.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCG9) KCG9.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCAO) KCAO.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
+  if (window.KCTRIP && KCTRIP.enabled) KCTRIP.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   /* 併入系統設定的頁面（例：G10 小隊師生名單）：從上方分頁移除，改在系統設定顯示 */
   if (V.crewSys) for (var q = TABS.length - 1; q >= 0; q--) if (TABS[q][0] === "crew") TABS.splice(q, 1);
   document.addEventListener("click", function (e) { var t = e.target.closest("[data-do]"); if (t && t.tagName !== "SELECT" && H[t.dataset.do]) { if (t.tagName === "A") e.preventDefault(); if (t.dataset.do !== "tab") sync(); H[t.dataset.do](t.dataset, t, e); } });

@@ -18,7 +18,7 @@ var KCAO = (function () {
   function rec(tid, create) { var A = KC.S.att, k = "ao:" + tid; if (!A[k] && create) A[k] = {}; return A[k] || {}; }
   function part(tid, k, create) { var r = rec(tid, create); if (!r[k] && create) r[k] = {}; return r[k] || {}; }
   function dk(n) { return "d" + n; }
-  function dayLabel(n) { var d = ((KC.S.settings || {}).g9days || [])[n - 1]; return "第 " + n + " 天" + (d ? "（" + KC.md(d) + "）" : ""); }
+  function dayLabel(n) { var d = window.KCTRIP && KCTRIP.dayLabel ? KCTRIP.dayLabel(n) : ""; return "第 " + n + " 天" + (d ? " " + d : ""); }
   function fmtSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
   function fileMax() { return KC.cloud && KC.cloud.driveOn && KC.cloud.driveOn() ? 20 * 1048576 : KC.cloud ? 650 * 1024 : 5 * 1048576; }
   function meName(m) { if (!m) return ""; var s = KC.g9slot ? KC.g9slot(m.id) : "", nm = /^(LD|VC|A[12])-/.test(m.id) ? String(m.name).split(/\s+/).slice(2).join(" ") : m.name; return (SLOT[s] || "") + (nm ? " " + nm : ""); }
