@@ -228,5 +228,12 @@ var KCAO = (function () {
       H.aoFb = function () { var t = KC.team(ui.tid); if (!t) return; var p = part(t.id, ui.k, true); if (!p.fb && !esOk(p.es, 1)) return alert("這天還沒有心得"); p.fb = p.fb ? null : { at: stamp() }; if (!p.fb) delete p.fb; ctx.done(); };
     }
   }
-  return { mount: mount, enabled: true, status: status, pendCount: pendCount, SLOT: SLOT };
+  /* 學生端分頁依身分：🗺️ 闖關只給小隊長、副小隊長；🗂️ 行政長任務只給行政長 1、2 */
+  var ALL = null;
+  function tabsFor(T, me) {
+    if (!ALL) ALL = T.slice(); var sl = me && KC.g9slot ? KC.g9slot(me.id) : "", ao = sl === "ao1" || sl === "ao2", cap = sl === "leader" || sl === "vice";
+    var L = ALL.filter(function (t) { if (t[0] === "quest") return cap || !sl; if (t[0] === "g9ao") return ao; return true; });
+    T.length = 0; L.forEach(function (t) { T.push(t); });
+  }
+  return { mount: mount, enabled: true, tabsFor: tabsFor, status: status, pendCount: pendCount, SLOT: SLOT };
 })();

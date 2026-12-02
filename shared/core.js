@@ -522,7 +522,7 @@
         (TS.length ? '<select id="g9t" style="width:100%;margin-bottom:10px"><option value="">① 請選擇你的小隊</option>' +
           GO.map(function (c) { var l = TS.filter(function (t) { return t.cls === c; }); return l.length ? '<optgroup label="' + c + ' 班">' + l.map(function (t) { return '<option value="' + KC.esc(t.id) + '">' + KC.esc(t.code) + "</option>"; }).join("") + "</optgroup>" : ""; }).join("") +
           '</select><select id="g9r" style="width:100%;margin-bottom:10px"><option value="">② 請選擇你的身分</option>' + SL.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + "</option>"; }).join("") + '</select>' +
-          '<input id="g9pw" type="password" placeholder="密碼（預設：小隊編碼，例如 901-1）" autocomplete="off"><button class="pri" id="g9go">登入</button><p class="mut" id="msg">學生端開放給 30 個專題小隊的小隊長、副小隊長與兩位行政長，其他組員請跟著小隊長的手機一起作答。</p>'
+          '<input id="g9pw" type="password" placeholder="密碼（預設：小隊編碼，例如 901-1）" autocomplete="off"><button class="pri" id="g9go">登入</button><p class="mut" id="msg">小隊長、副小隊長：闖關作答；行政長 1、2：上傳行政長任務（行前任務、每日照片與心得）。其他組員請跟著小隊長的手機一起作答。</p>'
           : '<p class="mut" id="msg">行政端尚未完成小隊編組，請稍後再試。</p>') + "</div>";
       if (!TS.length) return;
       document.getElementById("g9t").onchange = function () {   /* 選好小隊後，身分選單顯示各幹部姓名 */

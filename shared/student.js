@@ -90,7 +90,7 @@
   };
 
   KC.bdgRole = "student"; KC.bdgMe = function () { return me && me.id; };
-  function render() { sync(); if (!me) { KC.logout("student"); return; } if (window.KCW && KCW.tabsFor) KCW.tabsFor("student", TABS, me); app.innerHTML = KC.head("學生端") + '<div class="wrap">' + KC.tabs(TABS, tab) + V[tab]() + "</div>"; if (window.KCQ) KCQ.post(app); if (window.KCH) KCH.post(app); }
+  function render() { sync(); if (!me) { KC.logout("student"); return; } if (window.KCW && KCW.tabsFor) KCW.tabsFor("student", TABS, me); if (window.KCAO && KCAO.tabsFor) { KCAO.tabsFor(TABS, me); if (!TABS.some(function (x) { return x[0] === tab; }) && TABS.length) tab = TABS[0][0]; } app.innerHTML = KC.head("學生端") + '<div class="wrap">' + KC.tabs(TABS, tab) + V[tab]() + "</div>"; if (window.KCQ) KCQ.post(app); if (window.KCH) KCH.post(app); }
   function done() { KC.save(); render(); }
   H.tab = function (d) { tab = d.t; render(); };
   H.logout = function () { KC.logout("student"); };

@@ -311,7 +311,8 @@ var KCG9 = (function () {
     if (!KC.isReady || !window.KCQ) return;
     var m = me(); if (ROLE === "student" && !m) return; if (ROLE === "teacher" && !myCls()) return;
     var bs = battles(), ds = disp(), tm = myTeam(), cl = myCls();
-    var myDs = ds.filter(function (t) { return ROLE === "student" ? tm && KCQ.forTeam(t, tm) : ROLE === "teacher" ? teams(cl).some(function (x) { return KCQ.forTeam(t, x); }) : false; });
+    var aoOnly = ROLE === "student" && KC.g9slot && /^ao[12]$/.test(KC.g9slot(m.id));   /* 行政長不參與闖關，不跳限時任務通知 */
+    var myDs = ds.filter(function (t) { return aoOnly ? false : ROLE === "student" ? tm && KCQ.forTeam(t, tm) : ROLE === "teacher" ? teams(cl).some(function (x) { return KCQ.forTeam(t, x); }) : false; });
     var myTeams = ROLE === "student" ? (tm ? [tm] : []) : ROLE === "teacher" ? teams(cl) : teams();
     var chats = []; myTeams.forEach(function (t) { chats = chats.concat(chat(t.id).filter(incoming)); });
     var mx = function (a, f) { return a.reduce(function (x, y) { return Math.max(x, f(y) || 0); }, 0); };
