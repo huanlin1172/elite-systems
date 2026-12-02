@@ -23,6 +23,9 @@ var KCAO = (function () {
   function fileMax() { return KC.cloud && KC.cloud.driveOn && KC.cloud.driveOn() ? 20 * 1048576 : KC.cloud ? 650 * 1024 : 5 * 1048576; }
   function meName(m) { if (!m) return ""; var s = KC.g9slot ? KC.g9slot(m.id) : "", nm = /^(LD|VC|A[12])-/.test(m.id) ? String(m.name).split(/\s+/).slice(2).join(" ") : m.name; return (SLOT[s] || "") + (nm ? " " + nm : ""); }
   function who() { var m = CTX && CTX.me && CTX.me(); return { id: m ? m.id : "", by: meName(m) }; }
+  function cnt(v, lang) { v = String(v || ""); if (lang === "zh") return "目前 " + (v.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length + " 字"; return (v.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length + " words"; }
+  function esOk(es, any) { es = es || {}; return any ? !!(es.zh || es.en || es.text) : !!((es.zh && es.en) || es.text); }
+  function esShow(es) { return (es.zh || es.text ? '<h5 style="margin:6px 0 2px">中文心得 <small class="mut">' + cnt(es.zh || es.text, "zh") + '</small></h5><div class="aotx">' + nl(es.zh || es.text) + "</div>" : "") + (es.en ? '<h5 style="margin:8px 0 2px">English Reflection <small class="mut">' + cnt(es.en, "en") + '</small></h5><div class="aotx">' + nl(es.en) + "</div>" : "") + ((es.files || []).length ? '<div class="aofs">' + fileList(es.files) + "</div>" : ""); }
   function dv(id, tid, k, saved) { var x = dr[id + "|" + tid + "|" + k]; return x != null ? x : saved || ""; }
 
   /* ---------- 狀態 ---------- */
@@ -30,7 +33,7 @@ var KCAO = (function () {
     var p = part(tid, k);
     if (k === "pre") return { has: !!(p.q || p.m || (p.files || []).length), full: !!(p.q && p.m) };
     var n = (p.ph || []).length, es = p.es || {};
-    return { has: !!(n || es.text || (es.files || []).length), full: n >= NPH && !!(es.text || (es.files || []).length), n: n, es: !!(es.text || (es.files || []).length) };
+    return { has: !!(n || esOk(es, 1)), full: n >= NPH && esOk(es), n: n, es: esOk(es) };
   }
   /* none 未上傳／part 未完成／pend 待檢核／ok 通過／re 退回需修改 */
   function status(tid, k) {
@@ -75,7 +78,7 @@ var KCAO = (function () {
     var head = (g && g.theme ? '<p style="margin:0 0 6px"><b>專題：</b>' + E(String(g.theme).split("\n")[0]) + "</p>" : "") + chkNote(tid, "pre");
     if (edit) return head + '<label>① 行前探究問題</label><textarea id="ao_q" data-tid="' + tid + '" data-k="pre" style="min-height:90px" placeholder="這次專題想要探究的問題（可分點）">' + E(dv("ao_q", tid, "pre", p.q)) + '</textarea>' +
       '<label>② 研究方法</label><textarea id="ao_m" data-tid="' + tid + '" data-k="pre" style="min-height:90px" placeholder="例如：實地觀察、訪談、問卷、拍照記錄、蒐集資料…">' + E(dv("ao_m", tid, "pre", p.m)) + "</textarea>" +
-      '<div class="row" style="margin-top:6px"><span class="mut">📎 附件（選填，可多選；單檔上限 ' + fmtSize(fileMax()) + '）</span><input type="file" multiple data-do="aoFUp" data-k="pre"></div>' + (p.files && p.files.length ? '<div class="aofs">' + fileList(p.files, true, "pre") + "</div>" : "") +
+      '<div class="row" style="margin-top:6px"><span class="mut">📎 附件（選填，可多選；單檔上限 ' + fmtSize(fileMax()) + '）</span><button class="sec sm" data-do="aoFPick" data-k="pre">📎 選擇檔案上傳</button></div>' + (p.files && p.files.length ? '<div class="aofs">' + fileList(p.files, true, "pre") + "</div>" : "") +
       '<div class="row"><button class="pri" data-do="aoPreSave">💾 儲存並送出檢核</button>' + (p.at ? '<span class="mut">上次送出：' + E(p.at) + (p.by ? "（" + E(p.by) + "）" : "") + "</span>" : "") + "</div>";
     if (!p.q && !p.m && !(p.files || []).length) return head + '<p class="mut">尚未上傳。</p>';
     return head + '<h4 style="margin:8px 0 4px">① 行前探究問題</h4><div class="aotx">' + (p.q ? nl(p.q) : '<span class="mut">（未填）</span>') + '</div><h4 style="margin:10px 0 4px">② 研究方法</h4><div class="aotx">' + (p.m ? nl(p.m) : '<span class="mut">（未填）</span>') + "</div>" +
@@ -85,12 +88,14 @@ var KCAO = (function () {
     var k = dk(n), p = part(tid, k), ph = p.ph || [], es = p.es || {}, left = NPH - ph.length;
     var h = chkNote(tid, k) + (p.fb ? '<div class="aonote ok">⭐ 小隊心得已獲選刊登「康橋林活動粉專」</div>' : "") +
       '<h4 style="margin:8px 0 4px">📷 小隊精華照片（' + ph.length + " / " + NPH + " 張）</h4>" + (ph.length ? '<div class="aophs">' + thumbs(ph, edit, k) + "</div>" : '<p class="mut" style="margin:0">尚未上傳照片</p>') +
-      (edit ? (left > 0 ? '<div class="row" style="margin-top:6px"><label class="pri sm aobtn">📷 上傳照片（還可上傳 ' + left + ' 張）<input type="file" accept="image/*" multiple data-do="aoPhUp" data-k="' + k + '" style="display:none"></label><span class="mut">請挑選當天最精彩的 5 張</span></div>' : '<p class="mut" style="margin:6px 0 0">已上傳 5 張；要換照片請先按照片右上角 × 刪除。</p>') : "") +
+      (edit ? (left > 0 ? '<div class="row" style="margin-top:6px"><button class="pri" data-do="aoPhPick" data-k="' + k + '">📷 選擇照片檔案上傳（還可上傳 ' + left + ' 張）</button><span class="mut">請挑選當天最精彩的 5 張</span></div>' : '<p class="mut" style="margin:6px 0 0">已上傳 5 張；要換照片請先按照片右上角 × 刪除。</p>') : "") +
       '<h4 style="margin:12px 0 4px">✍️ 小隊心得（代表小隊上傳）</h4>';
-    if (edit) h += '<textarea id="ao_es" data-tid="' + tid + '" data-k="' + k + '" style="min-height:140px" placeholder="代表小隊寫下今天的收穫與心得。優秀的心得會由行政挑選，刊登在康橋林活動粉專。">' + E(dv("ao_es", tid, k, es.text)) + "</textarea>" +
-      '<div class="row" style="margin-top:6px"><span class="mut">📎 心得附件（選填，例如 Word 檔；單檔上限 ' + fmtSize(fileMax()) + '）</span><input type="file" multiple data-do="aoFUp" data-k="' + k + '"></div>' + ((es.files || []).length ? '<div class="aofs">' + fileList(es.files, true, k) + "</div>" : "") +
-      '<div class="row"><button class="pri" data-do="aoEsSave" data-k="' + k + '">💾 儲存心得</button>' + (es.at ? '<span class="mut">上次儲存：' + E(es.at) + (es.by ? "（" + E(es.by) + "）" : "") + "</span>" : "") + "</div>";
-    else h += es.text || (es.files || []).length ? '<div class="aotx">' + nl(es.text || "") + "</div>" + ((es.files || []).length ? '<div class="aofs">' + fileList(es.files) + "</div>" : "") + '<p class="mut" style="font-size:12px;margin:6px 0 0">' + E(es.at || "") + (es.by ? "（" + E(es.by) + "）" : "") + "</p>" : '<p class="mut" style="margin:0">尚未上傳心得</p>';
+    if (edit) h += '<p class="mut" style="margin:0 0 6px">請直接在下方輸入後按「送出心得」。<b>中文約 150 字、English about 150 words</b>；優秀的心得會由行政挑選，刊登在康橋林活動粉專。</p>' +
+      '<label>中文心得（約 150 字）<small class="mut" id="ao_zh_n" style="margin-left:8px">' + cnt(dv("ao_zh", tid, k, es.zh), "zh") + '</small></label><textarea id="ao_zh" data-tid="' + tid + '" data-k="' + k + '" style="min-height:120px" placeholder="代表小隊寫下今天的收穫與心得（約 150 字）">' + E(dv("ao_zh", tid, k, es.zh || es.text)) + "</textarea>" +
+      '<label>English Reflection (about 150 words)<small class="mut" id="ao_en_n" style="margin-left:8px">' + cnt(dv("ao_en", tid, k, es.en), "en") + '</small></label><textarea id="ao_en" data-tid="' + tid + '" data-k="' + k + '" style="min-height:120px" placeholder="Write today\'s reflection in English (about 150 words).">' + E(dv("ao_en", tid, k, es.en)) + "</textarea>" +
+
+      '<div class="row"><button class="pri" data-do="aoEsSave" data-k="' + k + '">📤 送出心得</button>' + (es.at ? '<span class="mut">上次送出：' + E(es.at) + (es.by ? "（" + E(es.by) + "）" : "") + "</span>" : "") + "</div>";
+    else h += esOk(es, 1) ? esShow(es) + '<p class="mut" style="font-size:12px;margin:6px 0 0">' + E(es.at || "") + (es.by ? "（" + E(es.by) + "）" : "") + "</p>" : '<p class="mut" style="margin:0">尚未上傳心得</p>';
     return h;
   }
   function picker(tid) {
@@ -104,7 +109,7 @@ var KCAO = (function () {
   function studentView() {
     var m = CTX.me(), t = m && KC.team(m.team); if (!t) return '<div class="card"><p class="mut">找不到你的小隊資料，請洽行政端。</p></div>';
     var slot = KC.g9slot ? KC.g9slot(m.id) : "", edit = slot === "ao1" || slot === "ao2";
-    return '<div class="card"><h3>🗂️ ' + E(t.code) + " 行政長任務</h3><p class=\"mut\" style=\"margin:0\">目前登入：" + E(meName(m)) + "。" + (edit ? "由兩位行政長上傳，上傳後由行政端檢核；被退回時請依說明修改後再送出。" : "由小隊的行政長上傳，你可以在這裡檢視進度。") + "</p>" +
+    return '<div class="card"><h3>🗂️ ' + E(t.code) + " 行政長任務</h3><p class=\"mut\" style=\"margin:0\">目前登入：" + E(meName(m)) + "。" + (edit ? "由兩位行政長上傳，上傳後由行政端檢核；被退回時請依說明修改後再送出。" : "本頁由小隊的行政長 1、2 上傳，你目前只能檢視。<br><b style=\"color:var(--no)\">要上傳照片或心得，請按右上角「切換身分」，改選「行政長 1」或「行政長 2」登入。</b>") + "</p>" +
       '<ul class="mut" style="margin:6px 0 0;padding-left:20px;font-size:13px"><li><b>行前任務</b>：上傳專題的行前探究問題與研究方法</li><li><b>每日任務（共 6 天）</b>：每天上傳小隊精華照片 5 張，以及代表小隊撰寫的心得（優秀者將由行政挑選刊登康橋林活動粉專）</li></ul>' + picker(t.id) + "</div>" +
       '<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">' + kTitle(ui.k) + "</h3>" + stBadge(t.id, ui.k) + "</div>" + bodyOf(t.id, edit) + "</div>";
   }
@@ -135,7 +140,7 @@ var KCAO = (function () {
       h += "</div>";
     }
     var fb = []; all.forEach(function (tm) { for (var n = 1; n <= DAYS; n++) { var q = part(tm.id, dk(n)); if (q.fb) fb.push({ t: tm, n: n, p: q }); } });
-    if (fb.length) h += '<div class="card"><h3>⭐ 粉專刊登精選（' + fb.length + " 篇）</h3>" + fb.sort(function (a, b) { return a.n - b.n || (a.t.code < b.t.code ? -1 : 1); }).map(function (x) { var es = x.p.es || {}; return '<details class="aofb"><summary><b>' + E(x.t.code) + "</b>　" + dayLabel(x.n) + '　<small class="mut">選入 ' + E(x.p.fb.at || "") + "</small></summary><div class=\"aotx\">" + nl(es.text || "") + "</div>" + ((es.files || []).length ? '<div class="aofs">' + fileList(es.files) + "</div>" : "") + '<div class="aophs">' + thumbs(x.p.ph) + "</div></details>"; }).join("") + "</div>";
+    if (fb.length) h += '<div class="card"><h3>⭐ 粉專刊登精選（' + fb.length + " 篇）</h3>" + fb.sort(function (a, b) { return a.n - b.n || (a.t.code < b.t.code ? -1 : 1); }).map(function (x) { var es = x.p.es || {}; return '<details class="aofb"><summary><b>' + E(x.t.code) + "</b>　" + dayLabel(x.n) + '　<small class="mut">選入 ' + E(x.p.fb.at || "") + "</small></summary>" + esShow(es) + '<div class="aophs">' + thumbs(x.p.ph) + "</div></details>"; }).join("") + "</div>";
     return h;
   }
 
@@ -161,7 +166,8 @@ var KCAO = (function () {
     else if (role === "admin") { after("pbl", ["g9ao", "🗂️ 行政長任務檢核"]); V.g9ao = function () { return staffView("admin"); }; }
     else { after("g9cls", ["g9ao", "🗂️ 行政長任務"]); V.g9ao = function () { return staffView("teacher"); }; }
     if (window.KCQ && KCQ.post) { var op = KCQ.post; KCQ.post = function (root) { op(root); try { if (role === "admin") { var n = pendCount(), b = document.querySelector('nav.tabs button[data-t="g9ao"]'); if (b && n && !b.querySelector(".bdg")) b.insertAdjacentHTML("beforeend", '<i class="bdg">' + n + "</i>"); } } catch (e) {} }; }
-    document.addEventListener("input", function (e) { var t = e.target; if (t && /^ao_(q|m|es)$/.test(t.id) && t.dataset.tid) dr[t.id + "|" + t.dataset.tid + "|" + t.dataset.k] = t.value; });
+    document.addEventListener("input", function (e) { var t = e.target; if (t && /^ao_(q|m|zh|en)$/.test(t.id) && t.dataset.tid) { dr[t.id + "|" + t.dataset.tid + "|" + t.dataset.k] = t.value; var c = $(t.id + "_n"); if (c) c.textContent = cnt(t.value, t.id === "ao_zh" ? "zh" : "en"); } });
+    function pick(accept, cb) { var f = document.createElement("input"); f.type = "file"; f.multiple = true; if (accept) f.accept = accept; f.style.display = "none"; f.onchange = function () { var fs = [].slice.call(f.files || []); f.remove(); if (fs.length) cb(fs); }; document.body.appendChild(f); f.click(); }
     function myTid() { var m = ctx.me(); return m ? m.team : ""; }
     function canEdit() { var m = ctx.me(), s = m && KC.g9slot ? KC.g9slot(m.id) : ""; return role === "student" && (s === "ao1" || s === "ao2"); }
     function changed(p) { if (p.chk && p.chk.st) p.chk = { st: "", note: p.chk.note || "", prev: p.chk.st, at: p.chk.at }; }   /* 修改後重新送出檢核 */
@@ -177,16 +183,21 @@ var KCAO = (function () {
         var p = part(myTid(), "pre", true), w = who(); delete dr["ao_q|" + myTid() + "|pre"]; delete dr["ao_m|" + myTid() + "|pre"]; p.q = q.trim(); p.m = m.trim(); p.at = stamp(); p.by = w.by; changed(p); ctx.done(); alert("✅ 已送出，等待行政端檢核");
       };
       H.aoEsSave = function (d) {
-        if (!canEdit()) return; var v = (($("ao_es") || {}).value || "").trim(), p = part(myTid(), d.k, true), es = p.es = p.es || {};
-        if (!v && !(es.files || []).length) return alert("請輸入小隊心得");
-        delete dr["ao_es|" + myTid() + "|" + d.k]; var w = who(); es.text = v; es.at = stamp(); es.by = w.by; changed(p); ctx.done(); alert("✅ 心得已儲存" + ((p.ph || []).length < NPH ? "\n（照片還差 " + (NPH - (p.ph || []).length) + " 張）" : ""));
+        if (!canEdit()) return; var zh = (($("ao_zh") || {}).value || "").trim(), en = (($("ao_en") || {}).value || "").trim(), p = part(myTid(), d.k, true), es = p.es = p.es || {};
+        if (!zh || !en) return alert("請輸入中文心得與 English Reflection 兩個部分再送出");
+        var nz = (zh.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length, ne = (en.match(/[A-Za-z]+(?:['’-][A-Za-z]+)*/g) || []).length;
+        if ((nz < 150 || ne < 150) && !confirm("心得建議中文約 150 字、English about 150 words。\n目前：中文 " + nz + " 字、English " + ne + " words。\n\n仍要送出嗎？")) return;
+        ["ao_zh", "ao_en"].forEach(function (x) { delete dr[x + "|" + myTid() + "|" + d.k]; });
+        var w = who(); es.zh = zh; es.en = en; delete es.text; es.at = stamp(); es.by = w.by; changed(p); ctx.done(); alert("✅ 心得已送出" + ((p.ph || []).length < NPH ? "\n（照片還差 " + (NPH - (p.ph || []).length) + " 張）" : ""));
       };
+      H.aoPhPick = function (d) { if (!canEdit()) return; pick("image/*", function (fs) { H.aoPhUp(d, { files: fs }); }); };
+      H.aoFPick = function (d) { if (!canEdit()) return; pick("", function (fs) { H.aoFUp(d, { files: fs }); }); };
       H.aoPhUp = function (d, el) {
-        if (!canEdit()) return; var tid = myTid(), fs = [].slice.call(el.files || []); el.value = ""; if (!fs.length) return;
+        if (!canEdit()) return; var tid = myTid(), fs = [].slice.call(el.files || []); if (!fs.length) return;
         var left = NPH - (part(tid, d.k).ph || []).length; if (left <= 0) return alert("已有 " + NPH + " 張照片，請先刪除再上傳");
         if (fs.length > left) { alert("每天最多 " + NPH + " 張，這次只會上傳前 " + left + " 張"); fs = fs.slice(0, left); }
         var w = who(), ok = [];
-        ui.busy = "上傳中…"; var lab = el.closest("label"); if (lab) lab.firstChild.textContent = "⏳ 上傳中，請稍候…";
+        ui.busy = "上傳中…"; var bt = document.querySelector('[data-do="aoPhPick"]'); if (bt) { bt.disabled = true; bt.textContent = "⏳ 上傳中，請稍候…"; }
         fs.reduce(function (p, f) { return p.then(function () { return photo(f).then(function (r) { var id = KC.uid(), pid = "ao|" + tid + "|" + d.k + "|" + id; return KCH.put(pid, r.big).then(function () { ok.push({ id: id, pid: pid, thumb: r.thumb, at: stamp(), by: w.by }); }); }).catch(function (e) { alert(f.name + " 上傳失敗：" + (e && e.message || e)); }); }); }, Promise.resolve())
           .then(function () { ui.busy = ""; ctx.sync(); var p = part(tid, d.k, true); p.ph = (p.ph || []).concat(ok).slice(0, NPH); if (ok.length) changed(p); ctx.done(); });
       };
@@ -195,7 +206,7 @@ var KCAO = (function () {
         p.ph = p.ph.filter(function (y) { return y.id !== d.id; }); changed(p); KCH.del(x.pid); ctx.done();
       };
       H.aoFUp = function (d, el) {
-        if (!canEdit()) return; var tid = myTid(), fs = [].slice.call(el.files || []); el.value = ""; if (!fs.length) return;
+        if (!canEdit()) return; var tid = myTid(), fs = [].slice.call(el.files || []); if (!fs.length) return;
         var big = fs.filter(function (f) { return f.size > fileMax(); }); if (big.length) return alert("這些檔案超過 " + fmtSize(fileMax()) + "：\n" + big.map(function (f) { return f.name; }).join("\n"));
         upFiles(tid, d.k, fs).then(function (ok) {
           ctx.sync(); var p = part(tid, d.k, true), w = who();
@@ -214,7 +225,7 @@ var KCAO = (function () {
         if (d.v === "re" && !note) return alert("退回時請填寫說明，讓行政長知道要修改什麼");
         var p = part(t.id, ui.k, true); p.chk = d.v ? { st: d.v, note: note, at: stamp() } : {}; ctx.done();
       };
-      H.aoFb = function () { var t = KC.team(ui.tid); if (!t) return; var p = part(t.id, ui.k, true); if (!p.fb && !((p.es || {}).text || ((p.es || {}).files || []).length)) return alert("這天還沒有心得"); p.fb = p.fb ? null : { at: stamp() }; if (!p.fb) delete p.fb; ctx.done(); };
+      H.aoFb = function () { var t = KC.team(ui.tid); if (!t) return; var p = part(t.id, ui.k, true); if (!p.fb && !esOk(p.es, 1)) return alert("這天還沒有心得"); p.fb = p.fb ? null : { at: stamp() }; if (!p.fb) delete p.fb; ctx.done(); };
     }
   }
   return { mount: mount, enabled: true, status: status, pendCount: pendCount, SLOT: SLOT };
