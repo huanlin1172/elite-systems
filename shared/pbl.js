@@ -199,20 +199,21 @@ var KCPBL = (function () {
         var cn = cnName(nm); if (!cn) return;
         if (seen[cn]) { rep.dup.push(cn + "（" + seen[cn] + "、" + c + "）"); }
         seen[cn] = c;
-        var st = S.students.filter(function (x) { return !/^LD-/.test(x.id) && !used[x.id] && (x.name === nm || cnName(x.name) === cn); })[0];
+        var st = S.students.filter(function (x) { return !/^(LD|VC|A[12])-/.test(x.id) && !used[x.id] && (x.name === nm || cnName(x.name) === cn); })[0];
         if (st) { rep.matched++; if (!st.cls) st.cls = grpKey(g); }
         else { st = { id: "P-" + c + "-" + cn, cls: grpKey(g), name: nm }; S.students.push(st); rep.created++; }
         used[st.id] = 1; st.team = t.id; if (!st.signup) st.signup = { at: new Date().toISOString(), auto: 1 }; sidOf[cn] = st.id;
       });
       var r = {}, pick = function (k, rk) { var p = g[k]; if (p && p.n && sidOf[cnName(p.n)]) r[rk] = sidOf[cnName(p.n)]; };
-      pick("cap", "leader"); pick("vice", "vice"); pick("ao1", "admin");
-      if (r.leader || !(t.leader && /^LD-/.test(t.leader))) t.leader = r.leader || "";
+      pick("cap", "leader"); pick("vice", "vice"); pick("ao1", "admin"); pick("ao1", "ao1"); pick("ao2", "ao2");
+      if (r.leader || !(t.leader && /^(LD|VC|A[12])-/.test(t.leader))) t.leader = r.leader || "";
       if (!r.leader && t.leader) r.leader = t.leader;
+      ["vice", "ao1", "ao2"].forEach(function (k) { var o = (t.roles || {})[k]; if (!r[k] && o && /^(VC|A[12])-/.test(o)) r[k] = o; });   /* 名單沒有該幹部時，保留原本的小隊專用帳號 */
       t.roles = r;
     });
-    S.students.forEach(function (x) { if (!used[x.id] && !/^LD-/.test(x.id) && x.team) { x.team = ""; rep.unassigned++; } });
+    S.students.forEach(function (x) { if (!used[x.id] && !/^(LD|VC|A[12])-/.test(x.id) && x.team) { x.team = ""; rep.unassigned++; } });
     var before = S.teams.length; S.teams = S.teams.filter(function (t) { return keep[t.id]; }); rep.delTeams = before - S.teams.length;
-    S.students = S.students.filter(function (x) { return !/^LD-/.test(x.id) || keep[x.team]; });
+    S.students = S.students.filter(function (x) { return !/^(LD|VC|A[12])-/.test(x.id) || keep[x.team]; });
     S.settings.pblApplied = new Date().toLocaleString("zh-TW", { hour12: false });
     return rep;
   }

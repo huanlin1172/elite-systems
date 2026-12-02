@@ -7,20 +7,32 @@
   KCL.CODES = CODES;
   function coded() { return KC.S.teams.some(function (t) { return t.code; }); }
   function seedTeams(wipe) {
-    var S = KC.S; if (wipe) S.students.forEach(function (s) { if (!/^LD-/.test(s.id)) s.team = ""; });
-    S.students = S.students.filter(function (s) { return !/^LD-/.test(s.id); });
+    var S = KC.S; if (wipe) S.students.forEach(function (s) { if (!/^(LD|VC|A[12])-/.test(s.id)) s.team = ""; });
+    S.students = S.students.filter(function (s) { return !/^(LD|VC|A[12])-/.test(s.id); });
     S.teams = CODES.map(function (c, i) { return { id: "t" + (i + 1), name: c.code, code: c.code, cls: c.cls, leader: "", roles: {} }; });
   }
   KCL.ensureTeams = function () { if (!KC.S.teams.length) { seedTeams(false); KC.save(); } };
-  /* 小隊長以小隊編碼登入（601-1、9A-2 …）；若行政端已指定真實學生當小隊長，則登入該學生 */
-  KC.codeLogin = function (raw) {
-    var m = /^(90[1-4]|9[A-F])-?([1-3])$/i.exec(String(raw || "").trim()); if (!m) return "";
+  /* 小隊帳號：小隊長、副小隊長、行政長 1、行政長 2（slot＝leader／vice／ao1／ao2）
+     行政端已指定真實學生（專題小隊套用編組）就登入該學生；否則建立小隊專用帳號 LD-／VC-／A1-／A2- + 小隊編碼 */
+  var PRE = { leader: "LD-", vice: "VC-", ao1: "A1-", ao2: "A2-" }, SN = { leader: "小隊長", vice: "副小隊長", ao1: "行政長1", ao2: "行政長2" };
+  KC.G9SLOTS = [["leader", "小隊長"], ["vice", "副小隊長"], ["ao1", "行政長 1"], ["ao2", "行政長 2"]];
+  function rk(slot, t) { var r = t.roles || {}; return slot === "leader" ? (t.leader || r.leader) : slot === "ao1" ? (r.ao1 || r.admin) : r[slot]; }
+  KC.g9slotSid = function (t, slot) { return t ? rk(slot, t) || "" : ""; };
+  KC.g9slot = function (sid) {
+    var st = KC.student(sid), t = st && KC.team(st.team); if (!t) return "";
+    for (var i = 0; i < KC.G9SLOTS.length; i++) { var sl = KC.G9SLOTS[i][0]; if (rk(sl, t) === sid) return sl; }
+    var m = /^(LD|VC|A1|A2)-/.exec(sid); return m ? { LD: "leader", VC: "vice", A1: "ao1", A2: "ao2" }[m[1]] : "";
+  };
+  KC.codeLogin = function (raw, slot) {
+    slot = slot || "leader";
+    var m = /^(90[1-4]|9[A-F])-?([1-3])$/i.exec(String(raw || "").trim()); if (!m || !PRE[slot]) return "";
     var code = m[1].toUpperCase() + "-" + m[2], S = KC.reload(); KCL.ensureTeams(); S = KC.S;
     var t = S.teams.filter(function (x) { return x.code === code; })[0]; if (!t) return "";
-    if (t.leader && KC.student(t.leader)) return t.leader;
-    var id = "LD-" + code; S.students = S.students.filter(function (s) { return s.id !== id; });
-    S.students.push({ id: id, cls: t.cls, name: code + " 小隊長", signup: { at: new Date().toISOString(), auto: 1 }, team: t.id });
-    t.leader = id; t.roles = Object.assign({}, t.roles, { leader: id }); KC.save(); return id;
+    var cur = rk(slot, t); if (cur && KC.student(cur)) return cur;
+    var g = window.KCPBL && KCPBL.byCode ? KCPBL.byCode(code) : null, pk = { leader: "cap", vice: "vice", ao1: "ao1", ao2: "ao2" }[slot], pn = g && g[pk] && g[pk].n;
+    var id = PRE[slot] + code; S.students = S.students.filter(function (s) { return s.id !== id; });
+    S.students.push({ id: id, cls: t.cls, name: code + " " + SN[slot] + (pn ? " " + pn : ""), signup: { at: new Date().toISOString(), auto: 1 }, team: t.id });
+    if (slot === "leader") t.leader = id; t.roles = Object.assign({}, t.roles); t.roles[slot] = id; KC.save(); return id;
   };
   /* ---- 小隊長手機回報 GPS ---- */
   function startPing(c) {

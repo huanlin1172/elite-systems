@@ -158,7 +158,7 @@
   function dtop() { return (DTOP[id] || [String(cfg.name || id).replace(/\s+/g, "")])[0]; }
   KC.driveFolder = function (pid) {
     var a = String(pid).split("|"), k = a[0], pre = (DTOP[id] || [0, id.toUpperCase()])[1];
-    var M = { rem: "重要事項附件", hb: "行政長手冊", pa: "補訓申請文件", lv: "請假證明", g: "活動花絮", f: "檔案區", chat: "CALL OUT照片語音", clue: "限時任務題目圖", ref: "題庫圖片", clueImg: "題庫圖片", introImg: "題庫圖片", tipImg: "題庫圖片", afterImg: "題庫圖片" };
+    var M = { ao: "行政長任務", rem: "重要事項附件", hb: "行政長手冊", pa: "補訓申請文件", lv: "請假證明", g: "活動花絮", f: "檔案區", chat: "CALL OUT照片語音", clue: "限時任務題目圖", ref: "題庫圖片", clueImg: "題庫圖片", introImg: "題庫圖片", tipImg: "題庫圖片", afterImg: "題庫圖片" };
     var name = k === "dp" ? ({ eco: "環保長", info: "資訊長" }[a[1]] || "幹部" + a[1]) : M[k] || (a.length >= 3 ? "闖關上傳" : "其他");
     return pre + name;
   };
@@ -504,28 +504,38 @@
       return;
     }
     if (role !== "student") return onOk("");
-    if (id === "g9") {   /* G9：學生端僅限 30 隊小隊長登入（依專題分組名單）；選小隊＋密碼（預設＝小隊編碼，例如 901-1） */
+    if (id === "g9") {   /* G9：學生端限 30 隊的小隊長、副小隊長、行政長 1、2 登入；選小隊＋身分＋密碼（預設＝小隊編碼，例如 901-1） */
       var GK = "kcauth:g9:student", GP = "kcpick:g9", GO = ["901", "902", "903", "904", "9A", "9B", "9C", "9D", "9E", "9F"];
-      var isCap = function (sid) { var st = KC.student(sid), tm = st && KC.team(st.team); return !!(tm && (tm.leader === sid || (tm.roles && tm.roles.leader === sid))); };
+      var isAcct = function (sid) { return !!(KC.student(sid) && KC.g9slot && KC.g9slot(sid)); };
       var gc = sessionStorage.getItem(GK);
       if (!gc) { try { gc = localStorage.getItem(GP); } catch (e) {} }
-      if (gc && isCap(gc)) { sessionStorage.setItem(GK, gc); return onOk(gc); }
+      if (gc && isAcct(gc)) { sessionStorage.setItem(GK, gc); return onOk(gc); }
       sessionStorage.removeItem(GK); try { localStorage.removeItem(GP); } catch (e) {}
       var S9 = KC.reload(), TS = S9.teams.filter(function (t) { return /^(90[1-4]|9[A-F])-[1-3]$/.test(t.code || ""); })
         .sort(function (a, b) { return GO.indexOf(a.cls) - GO.indexOf(b.cls) || (a.code < b.code ? -1 : 1); });
-      var capName = function (t) { var st = KC.student(t.leader || (t.roles || {}).leader); return st && !/^LD-/.test(st.id) ? st.name : ""; };
-      app.innerHTML = '<div class="login"><h1>' + KC.esc(cfg.name) + (window.KCTEST ? "・🧪 關卡測試" : "") + "</h1><h2>" + label + '（限各隊小隊長）</h2>' + (window.KCTEST ? '<p style="margin:0 0 8px;color:#b26a00">測試頁：不需 GPS，成績與正式分開（版本 ' + ((document.querySelector('script[src*="quest.js"]') || {}).src || "").split("v=")[1] + "）</p>" : "") +
-        (TS.length ? '<select id="g9t" style="width:100%;margin-bottom:10px"><option value="">請選擇你的小隊</option>' +
-          GO.map(function (c) { var l = TS.filter(function (t) { return t.cls === c; }); return l.length ? '<optgroup label="' + c + ' 班">' + l.map(function (t) { var n = capName(t); return '<option value="' + KC.esc(t.id) + '">' + KC.esc(t.code) + (n ? "　小隊長 " + KC.esc(n) : "") + "</option>"; }).join("") + "</optgroup>" : ""; }).join("") +
-          '</select><input id="g9pw" type="password" placeholder="密碼（預設：小隊編碼，例如 901-1）" autocomplete="off"><button class="pri" id="g9go">小隊長登入</button><p class="mut" id="msg">學生端只開放給 30 個專題小隊的小隊長，其他組員請跟著小隊長的手機一起作答。</p>'
+      var SL = KC.G9SLOTS || [["leader", "小隊長"]];
+      var slotName = function (t, sl) {
+        var st = KC.student(KC.g9slotSid ? KC.g9slotSid(t, sl) : t.leader); if (st && !/^(LD|VC|A[12])-/.test(st.id)) return st.name;
+        var g = window.KCPBL && KCPBL.byCode ? KCPBL.byCode(t.code) : null, p = g && g[{ leader: "cap", vice: "vice", ao1: "ao1", ao2: "ao2" }[sl]]; return p && p.n ? String(p.n).split(/\s+/)[0] : "";
+      };
+      app.innerHTML = '<div class="login"><h1>' + KC.esc(cfg.name) + (window.KCTEST ? "・🧪 關卡測試" : "") + "</h1><h2>" + label + '（限各隊小隊長、副小隊長、行政長）</h2>' + (window.KCTEST ? '<p style="margin:0 0 8px;color:#b26a00">測試頁：不需 GPS，成績與正式分開（版本 ' + ((document.querySelector('script[src*="quest.js"]') || {}).src || "").split("v=")[1] + "）</p>" : "") +
+        (TS.length ? '<select id="g9t" style="width:100%;margin-bottom:10px"><option value="">① 請選擇你的小隊</option>' +
+          GO.map(function (c) { var l = TS.filter(function (t) { return t.cls === c; }); return l.length ? '<optgroup label="' + c + ' 班">' + l.map(function (t) { return '<option value="' + KC.esc(t.id) + '">' + KC.esc(t.code) + "</option>"; }).join("") + "</optgroup>" : ""; }).join("") +
+          '</select><select id="g9r" style="width:100%;margin-bottom:10px"><option value="">② 請選擇你的身分</option>' + SL.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + "</option>"; }).join("") + '</select>' +
+          '<input id="g9pw" type="password" placeholder="密碼（預設：小隊編碼，例如 901-1）" autocomplete="off"><button class="pri" id="g9go">登入</button><p class="mut" id="msg">學生端開放給 30 個專題小隊的小隊長、副小隊長與兩位行政長，其他組員請跟著小隊長的手機一起作答。</p>'
           : '<p class="mut" id="msg">行政端尚未完成小隊編組，請稍後再試。</p>') + "</div>";
       if (!TS.length) return;
+      document.getElementById("g9t").onchange = function () {   /* 選好小隊後，身分選單顯示各幹部姓名 */
+        var t = KC.team(this.value), r = document.getElementById("g9r"), v = r.value;
+        r.innerHTML = '<option value="">② 請選擇你的身分</option>' + SL.map(function (x) { var n = t ? slotName(t, x[0]) : ""; return '<option value="' + x[0] + '"' + (v === x[0] ? " selected" : "") + ">" + x[1] + (n ? "　" + KC.esc(n) : "") + "</option>"; }).join("");
+      };
       document.getElementById("g9go").onclick = function () {
-        var tid = document.getElementById("g9t").value, mm = document.getElementById("msg");
+        var tid = document.getElementById("g9t").value, sl = document.getElementById("g9r").value, mm = document.getElementById("msg");
         if (!tid) { mm.textContent = "請先選擇你的小隊"; return; }
-        var t = KC.team(tid), sid = t.leader || (t.roles || {}).leader;
-        if (!sid || !KC.student(sid)) sid = KC.codeLogin ? KC.codeLogin(t.code) : "";
-        if (!sid) { mm.textContent = "這個小隊尚未設定小隊長，請洽行政端"; return; }
+        if (!sl) { mm.textContent = "請選擇你的身分（小隊長、副小隊長、行政長 1 或 2）"; return; }
+        var t = KC.team(tid), sid = KC.g9slotSid ? KC.g9slotSid(t, sl) : t.leader;
+        if (!sid || !KC.student(sid)) sid = KC.codeLogin ? KC.codeLogin(t.code, sl) : "";
+        if (!sid) { mm.textContent = "這個小隊尚未設定此身分，請洽行政端"; return; }
         var st = KC.student(sid);
         KC.pwCheck(KC.pwKey("student", sid), document.getElementById("g9pw").value, KC.defPws(st.cls, st.team)).then(function (ok) {
           if (!ok) { mm.textContent = "密碼不正確（預設為小隊編碼，例如 901-1）"; return; }
