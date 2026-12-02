@@ -289,11 +289,19 @@
   H.rst = function () {
     var f = $("rf").files[0]; if (!f) return alert("請先選擇備份檔");
     var r = new FileReader();
-    r.onload = function () { try { var o = JSON.parse(r.result); if (!o.students || !o.settings) throw 0; if (!confirm("將覆蓋目前所有資料，確定？")) return; KC.S = o; done(); } catch (e) { alert("備份檔格式不正確"); } };
+    r.onload = function () { try { var o = JSON.parse(r.result); if (!o.students || !o.settings) throw 0; if (!confirm("將覆蓋目前所有資料，確定？\n（雲端硬碟設定與還原點清單會保留）")) return; sync(); KC.S = keepSys(o); done(); } catch (e) { alert("備份檔格式不正確"); } };
     r.readAsText(f);
   };
   H.up = function () { var o = KC.localData(); if (!o || !confirm("將以此瀏覽器的單機資料覆蓋雲端，確定？")) return; KC.S = o; done(); alert("已上傳"); };
-  H.wipe = function () { if ($("cf").value !== "RESET") return alert("請輸入 RESET"); KC.reset(); render(); };
+  function keepSys(o) { var cur = S.settings || {}; o.settings = Object.assign({}, o.settings, { drive: cur.drive, restorePts: cur.restorePts, tabOrder: cur.tabOrder }); return o; }
+  H.wipe = function () {
+    if ($("cf").value !== "RESET") return alert("請輸入 RESET");
+    var on = KC.cloud && KC.cloud.rpPut && KC.cloud.driveOn && KC.cloud.driveOn();
+    if (!confirm("確定要清空所有資料嗎？\n\n" + (on ? "・清空前會先自動建立一筆「清空前自動備份」還原點，需要時可以一鍵還原回來。\n・雲端硬碟設定、還原點清單會保留。" : "⚠️ 目前沒有啟用 Google 雲端硬碟，清空前無法自動建立還原點，清空後無法用一鍵還原救回。"))) return;
+    var go = function () { sync(); KC.reset(keepSys({ settings: {} }).settings); render(); alert("✅ 已清空"); };
+    if (!on) return go();
+    rpRun("正在建立清空前自動備份", function () { return rpMake("清空前自動備份"); }).then(go, function () { alert("自動備份沒有成功，所以沒有清空資料。"); });
+  };
 
   if (window.KCH) KCH.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCPBL) KCPBL.mount("admin", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });

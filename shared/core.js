@@ -246,7 +246,7 @@
   function g10names(S) { if (id === "g10" && window.G10_CREW && S && S.teams) S.teams.forEach(function (t) { if (/^t\d+$/.test(t.id)) t.name = KC.tcode(t.id); }); return S; }
   KC.reload = function () { KC.S = g10names(CLOUD ? build() : loadLocal()); return KC.S; };
   KC.norm = norm;
-  KC.reset = function () { KC.S = fresh(); KC.save(); };
+  KC.reset = function (keep) { KC.S = fresh(); if (keep) Object.assign(KC.S.settings, keep); KC.save(); };
   KC.localData = function () { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
   KC.esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
   KC.uid = function () { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); };
