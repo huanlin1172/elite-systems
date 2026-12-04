@@ -499,6 +499,24 @@ var KCD = (function () {
       hbsRetSet(d, { note: note, at: stamp(), by: ROLE === "admin" ? "行政老師" : "小隊老師" });
     };
     H.hbsRetX = function (d) { if (confirm("取消退回？這份心得會恢復為已上傳。")) hbsRetSet(d, null); };
+    if (role === "student") {   /* 被退回重繳時跳出通知（每次退回只跳一次） */
+      var rk = function () { var m = ctx.me(); return "kchbsret:" + (m ? m.id : ""); };
+      var hbsWatch = function () {
+        try {
+          var me = ctx.me(); if (!me) return; var seenR = {}; try { seenR = JSON.parse(localStorage.getItem(rk()) || "{}"); } catch (e) {}
+          var L = []; DAYS10.forEach(function (d) { var r = hbsRec(me.id, d); if (r && r.ret && seenR["d" + d] !== r.ret.at) { L.push({ d: d, ret: r.ret }); seenR["d" + d] = r.ret.at; } });
+          if (!L.length) return; try { localStorage.setItem(rk(), JSON.stringify(seenR)); } catch (e) {}
+          var old = document.getElementById("hbsToast"); if (old) old.remove();
+          var o = document.createElement("div"); o.id = "hbsToast";
+          o.style.cssText = "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:9999;width:min(92vw,420px);background:#b3261e;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:14px;line-height:1.6";
+          o.innerHTML = "<b>🔔 環臺每日心得被退回重繳</b>" + L.map(function (x) { return '<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.3)"><b>Day ' + x.d + "</b>（" + E(x.ret.by || "老師") + "）<div style=\"white-space:pre-wrap\">" + E(x.ret.note || "") + "</div></div>"; }).join("") +
+            '<div style="margin-top:10px;display:flex;gap:8px;justify-content:flex-end"><button class="sm" data-hbsgo="' + L[0].d + '" style="background:#fff;color:#b3261e;border:0;border-radius:99px;padding:6px 14px;font-weight:700">前往修改</button><button class="sm" data-hbsx="1" style="background:transparent;color:#fff;border:1px solid #fff;border-radius:99px;padding:6px 14px">知道了</button></div>';
+          o.onclick = function (e) { var g = e.target.getAttribute && e.target.getAttribute("data-hbsgo"); if (g) { ui.hbsDay = +g; o.remove(); ctx.H.tab({ t: "hbs" }); } else if (e.target.getAttribute && e.target.getAttribute("data-hbsx")) o.remove(); };
+          document.body.appendChild(o); if (navigator.vibrate) try { navigator.vibrate([120, 60, 120]); } catch (e) {}
+        } catch (e) {}
+      };
+      setTimeout(hbsWatch, 1500); setInterval(hbsWatch, 4000);
+    }
     H.hbsSee = function (d) { var tid = ROLE === "admin" ? (CK.hb.team || ui.team) : myTid(); ui.hbsSel = d.s ? { sid: d.s, d: +d.d, tid: tid } : {}; ctx.render(); if (d.s) setTimeout(function () { var x = document.getElementById("hbsDet"); if (x) x.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 30); };
     H.dHbDl = function (d, el, ev) { if (ev) ev.preventDefault(); KCH.get(d.pid).then(function (u) { if (!u) return alert("找不到檔案"); var a = document.createElement("a"); a.href = u; a.download = d.n; document.body.appendChild(a); a.click(); a.remove(); }); };
     document.addEventListener("change", function (e) {

@@ -351,6 +351,10 @@
       if (r === "student") { var me = KC.bdgMe && KC.bdgMe(), m = seenAll(); var ch = false, n = KC.S.leaves.filter(function (l) { if (l.sid !== me) return false; if (m["lv:" + l.id] == null) { m["lv:" + l.id] = lvSig(l); ch = true; return false; } return m["lv:" + l.id] !== lvSig(l); }).length; if (ch) { try { localStorage.setItem(sk(), JSON.stringify(m)); } catch (e) {} } return n; }
       return 0;
     },
+    hbs: function () {   /* G10 學生：10天環臺心得被退回重繳的天數（重繳後消失） */
+      if (BR() !== "student") return 0; var me = KC.bdgMe && KC.bdgMe(), n = 0, A = KC.S.att || {};
+      for (var d = 1; d <= 10; d++) { var r = (A["hbs:d" + d] || {})[me]; if (r && r.ret) n++; } return n;
+    },
     dreport: function () { var since = seen("dreport"); return uploads(since, BR() === "teacher" ? myTeamId() : ""); },
     home: function () { if (BR() === "admin") return 0; return Object.keys(SEC).reduce(function (a, k) { return a + SEC[k](); }, 0); }
   };
