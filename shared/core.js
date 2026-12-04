@@ -305,6 +305,50 @@
     return "";
   };
   KC.leaveTag = function (sess, st) { var l = sess && KC.leaveFor(sess, st); return l ? ' <span class="badge ' + (l.status === "approved" ? "ok" : "wn") + '" style="font-size:11px">' + (l.status === "approved" ? "假單已核准" : "假單審核中") + "</span>" : ""; };
+  /* 附件檢視器（手機也能看）：data URL → Blob；圖片直接顯示、PDF 用 PDF.js 逐頁畫出、其他檔案提供下載與「用其他 App 開啟」
+     手機瀏覽器（特別是 iPhone、加入主畫面的 App）多半不支援 <a download> 下載 data: 網址，所以一律在頁面內開啟 */
+  KC.fileView = function (u, name, mime) {
+    name = name || "檔案";
+    var m = /^data:([^;,]*)(;base64)?,/.exec(u || ""); if (!m) return alert("檔案格式無法開啟");
+    var ext = (/\.([a-z0-9]+)$/i.exec(name) || [])[1] || "", EXT = { pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", heic: "image/heic", txt: "text/plain", doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation", mp4: "video/mp4", mov: "video/quicktime" };
+    mime = mime || (m[1] && m[1] !== "application/octet-stream" ? m[1] : "") || EXT[ext.toLowerCase()] || "application/octet-stream";
+    var raw = u.slice(m[0].length), bin = m[2] ? atob(raw) : decodeURIComponent(raw), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var blob = new Blob([arr], { type: mime }), url = URL.createObjectURL(blob), file = null;
+    try { file = new File([blob], name, { type: mime }); } catch (e) {}
+    var canShare = file && navigator.canShare && navigator.share && (function () { try { return navigator.canShare({ files: [file] }); } catch (e) { return false; } })();
+    var o = document.createElement("div"); o.className = "kcfv";
+    o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:10000;display:flex;flex-direction:column;padding:10px;gap:8px";
+    var bs = "color:#fff;border:1px solid #fff;border-radius:99px;padding:6px 14px;text-decoration:none;background:transparent;font-size:14px;white-space:nowrap";
+    o.innerHTML = '<div style="display:flex;gap:8px;align-items:center;color:#fff;flex-wrap:wrap"><b style="flex:1;min-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + KC.esc(name) + "</b>" +
+      '<a data-a="dl" href="' + url + '" download="' + KC.esc(name) + '" target="_blank" rel="noopener" style="' + bs + '">⬇️ 下載</a>' + (canShare ? '<button data-a="sh" style="' + bs + '">📤 用其他 App 開啟</button>' : "") + '<button data-a="x" style="' + bs + '">✕ 關閉</button></div>' +
+      '<div data-a="b" style="flex:1;min-height:0;background:#fff;border-radius:10px;overflow:auto;-webkit-overflow-scrolling:touch;text-align:center"></div>';
+    document.body.appendChild(o);
+    var bd = o.querySelector("[data-a=b]"), close = function () { o.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 60000); };
+    o.addEventListener("click", function (e) { var a = e.target.getAttribute && e.target.getAttribute("data-a"); if (a === "x") close(); else if (a === "sh") navigator.share({ files: [file], title: name }).catch(function () {}); });
+    var msg = function (t) { bd.innerHTML = '<div style="padding:40px 16px;color:#333;line-height:1.8">' + t + "</div>"; };
+    if (/^image\//.test(mime)) bd.innerHTML = '<img src="' + url + '" style="max-width:100%;height:auto" alt="">';
+    else if (/^video\//.test(mime)) bd.innerHTML = '<video src="' + url + '" controls playsinline style="max-width:100%;max-height:100%"></video>';
+    else if (/^text\//.test(mime)) { bd.style.textAlign = "left"; bd.innerHTML = '<pre style="white-space:pre-wrap;padding:12px;margin:0;color:#222">' + KC.esc(bin.length < 3e5 ? new TextDecoder().decode(arr) : "（檔案太大，請下載後閱讀）") + "</pre>"; }
+    else if (mime === "application/pdf") {
+      msg("⏳ 正在開啟 PDF…");
+      var ifr = function () { bd.innerHTML = '<iframe src="' + url + '" style="width:100%;height:100%;border:0"></iframe><p style="color:#666;font-size:13px">若沒有顯示，請按上方「下載」' + (canShare ? "或「用其他 App 開啟」" : "") + "。</p>"; };
+      var base = "https://unpkg.com/pdfjs-dist@3.11.174/legacy/build/";
+      var go = function () {
+        var lib = window.pdfjsLib; if (!lib) return ifr(); lib.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.js";
+        lib.getDocument({ data: arr.slice(0) }).promise.then(function (pdf) {
+          bd.innerHTML = ""; bd.style.background = "#666"; var w = Math.min(bd.clientWidth - 8, 1000), chain = Promise.resolve();
+          for (var n = 1; n <= pdf.numPages; n++) (function (n) { chain = chain.then(function () { return pdf.getPage(n).then(function (pg) {
+            var v0 = pg.getViewport({ scale: 1 }), sc = w / v0.width, dpr = Math.min(window.devicePixelRatio || 1, 2), vp = pg.getViewport({ scale: sc * dpr });
+            var cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height; cv.style.cssText = "width:" + Math.round(vp.width / dpr) + "px;max-width:100%;display:block;margin:6px auto;background:#fff";
+            bd.appendChild(cv); return pg.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+          }); }); })(n);
+          return chain;
+        }).catch(ifr);
+      };
+      if (window.pdfjsLib) go(); else { var sc = document.createElement("script"); sc.src = base + "pdf.min.js"; sc.onload = go; sc.onerror = ifr; document.head.appendChild(sc); }
+    } else msg("📄 這類檔案（" + KC.esc(ext.toUpperCase() || "未知格式") + "）無法在網頁中預覽。<br>請按上方「⬇️ 下載」" + (canShare ? "，或「📤 用其他 App 開啟」（例如 Word、Excel、雲端硬碟）" : "") + "。");
+  };
   KC.csv = function (name, rows) {
     var t = rows.map(function (r) { return r.map(function (c) { return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
     var a = document.createElement("a");

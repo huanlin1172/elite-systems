@@ -175,7 +175,7 @@ var KCAO = (function () {
     H.aoCls = function (d, el) { if (role === "teacher") { try { localStorage.setItem("kcg9cls", el.value); } catch (e) {} } else ui.cls = el.value; ui.tid = ""; ctx.render(); };
     H.aoPick = function (d) { ui.tid = d.tid || ""; if (d.k) ui.k = d.k; ctx.render(); if (ui.tid) setTimeout(function () { var x = $("aoDet"); if (x) x.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30); };
     H.aoView = function (d) { view(d.pid, d.th); };
-    H.aoDl = function (d) { KCH.get(d.pid).then(function (u) { if (!u) return alert("檔案讀取失敗"); var a = document.createElement("a"); a.href = u; a.download = d.name || "file"; document.body.appendChild(a); a.click(); a.remove(); }); };
+    H.aoDl = function (d) { KCH.get(d.pid).then(function (u) { if (!u) return alert("檔案讀取失敗"); KC.fileView(u, d.name || "file"); }); };
     if (role === "student") {
       H.aoPreSave = function () {
         if (!canEdit()) return; var q = ($("ao_q") || {}).value || "", m = ($("ao_m") || {}).value || "";

@@ -537,7 +537,7 @@ var KCD = (function () {
       setTimeout(hbsWatch, 1500); setInterval(hbsWatch, 4000);
     }
     H.hbsSee = function (d) { var tid = ROLE === "admin" ? (CK.hb.team || ui.team) : myTid(); ui.hbsSel = d.s ? { sid: d.s, d: +d.d, tid: tid } : {}; ctx.render(); if (d.s) setTimeout(function () { var x = document.getElementById("hbsDet"); if (x) x.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 30); };
-    H.dHbDl = function (d, el, ev) { if (ev) ev.preventDefault(); KCH.get(d.pid).then(function (u) { if (!u) return alert("找不到檔案"); var a = document.createElement("a"); a.href = u; a.download = d.n; document.body.appendChild(a); a.click(); a.remove(); }); };
+    H.dHbDl = function (d, el, ev) { if (ev) ev.preventDefault(); KCH.get(d.pid).then(function (u) { if (!u) return alert("找不到檔案"); KC.fileView(u, d.n); }); };
     document.addEventListener("change", function (e) {
       var t = e.target, ds = t.dataset || {};
       if (ds.dnote != null) { KC.reload(); var m = KC.S.att["beh:" + sess()] = KC.S.att["beh:" + sess()] || {}, r = m[ds.dnote] = m[ds.dnote] || {}; r.note = t.value.trim(); r.at = stamp(); KC.save(); return; }

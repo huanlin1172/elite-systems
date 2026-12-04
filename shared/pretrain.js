@@ -480,14 +480,7 @@ var KCP = (function () {
     H.ptAttDel = function (d, el, ev) { if (ev) ev.preventDefault(); var l = find(d.id); if (!l || !confirm("刪除這個檔案？")) return; var it = (l[d.k] || [])[+d.i]; if (it && it.pid) KCH.del(it.pid); (l[d.k] || []).splice(+d.i, 1); ctx.done(); };
     H.ptAttView = function (d, el, ev) {
       if (ev) ev.preventDefault(); var l = find(d.id), it = l && (l[d.k] || [])[+d.i]; if (!it) return;
-      KCH.get(it.pid).then(function (u) {
-        if (!u) return alert("找不到檔案內容");
-        var o = document.createElement("div"); o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:80;display:flex;flex-direction:column;padding:10px;gap:8px";
-        o.innerHTML = '<div style="display:flex;gap:8px;align-items:center;color:#fff"><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + E(it.name) + '</b><a class="sm" data-a="dl" download="' + E(it.name) + '" style="color:#fff;border:1px solid #fff;border-radius:99px;padding:4px 12px;text-decoration:none">下載</a><button class="sm" data-a="x">✕ 關閉</button></div><div data-a="b" style="flex:1;min-height:0;background:#fff;border-radius:10px;overflow:auto;text-align:center"></div>';
-        document.body.appendChild(o); o.addEventListener("click", function (e) { if (e.target.getAttribute && e.target.getAttribute("data-a") === "x") o.remove(); });
-        var bd = o.querySelector("[data-a=b]"), show = function (url) { o.querySelector("[data-a=dl]").href = url; bd.innerHTML = it.mime === "application/pdf" ? '<iframe src="' + url + '" style="width:100%;height:100%;border:0"></iframe>' : '<img src="' + url + '" style="max-width:100%">'; };
-        if (it.mime === "application/pdf" && u.indexOf("data:") === 0) fetch(u).then(function (r) { return r.blob(); }).then(function (b) { show(URL.createObjectURL(b)); }); else show(u);
-      });
+      KCH.get(it.pid).then(function (u) { if (!u) return alert("找不到檔案內容"); KC.fileView(u, it.name, it.mime); });
     };
     H.ptProof = function (d) {
       var l = find(d.id), e = document.getElementById("pf_" + d.id); if (!l || !e) return;

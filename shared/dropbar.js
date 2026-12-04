@@ -132,7 +132,7 @@ var KCDB = (function () {
     if (role === "student") { var j = ix("hbs"); T.splice(j < 0 ? T.length : j + 1, 0, ["dbar", "🚲 彎把車申請"]); ctx.V.dbar = studentView; }
     else { var k = ix("leave"); T.splice(k < 0 ? T.length : k + 1, 0, ["dbar", role === "admin" ? "🚲 彎把車申請審核" : "🚲 彎把車申請"]); ctx.V.dbar = staffView; }
     H.dbPh = function (d) { if (window.KCD && KCD.showPhoto) KCD.showPhoto(d.pid, d.th); };
-    H.dbDl = function (d, el, ev) { if (ev) ev.preventDefault(); KCH.get(d.pid).then(function (u) { if (!u) return alert("找不到檔案"); var a = document.createElement("a"); a.href = u; a.download = d.n; document.body.appendChild(a); a.click(); a.remove(); }); };
+    H.dbDl = function (d, el, ev) { if (ev) ev.preventDefault(); KCH.get(d.pid).then(function (u) { if (!u) return alert("找不到檔案"); KC.fileView(u, d.n); }); };
     if (role === "student") {
       H.dbPrint = function () { printConsent(ctx.me()); };
       H.dbApply = function () {

@@ -218,7 +218,7 @@
       },
       hDelRem: function (d) { var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0]; if (r && (r.files || []).length && !confirm("刪除這則提醒和它的 " + r.files.length + " 個附件？")) return; (r && r.files || []).forEach(function (f) { KCH.del(f.pid); }); KC.S.reminders = KC.S.reminders.filter(function (r) { return r.id !== d.id; }); c.done(); },
       hRemFDel: function (d) { if (!confirm("刪除這個附件？")) return; var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0]; if (!r) return; KCH.del(d.pid); r.files = (r.files || []).filter(function (f) { return f.pid !== d.pid; }); c.done(); },
-      hRemDl: function (d, el, ev) { if (ev) ev.preventDefault(); var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0], f = r && (r.files || []).filter(function (x) { return x.pid === d.pid; })[0]; if (!f) return; el.textContent = "⏳ " + f.name; KCH.get(f.pid).then(function (u) { el.textContent = f.name; if (!u) return alert("找不到檔案內容"); dl(u, f.name); }); },
+      hRemDl: function (d, el, ev) { if (ev) ev.preventDefault(); var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0], f = r && (r.files || []).filter(function (x) { return x.pid === d.pid; })[0]; if (!f) return; el.textContent = "⏳ " + f.name; KCH.get(f.pid).then(function (u) { el.textContent = f.name; if (!u) return alert("找不到檔案內容，請稍後再試"); KC.fileView(u, f.name, f.type); }, function () { el.textContent = f.name; alert("檔案讀取失敗，請確認網路後再試"); }); },
       hPinRem: function (d) { var r = KC.S.reminders.filter(function (x) { return x.id === d.id; })[0]; if (r) r.pinned = !r.pinned; c.done(); },
       hAddNote: function () { var t = $("hn_t").value.trim(); if (!t) return; KC.S.notices.push({ id: KC.uid(), text: t, team: "", at: stamp() }); c.done(); },
       hDelNote: function (d) { KC.S.notices = KC.S.notices.filter(function (n) { return n.id !== d.id; }); c.done(); },
@@ -276,7 +276,7 @@
       hRestoreLib: function () { if (!confirm("還原所有已刪除的內建檔案與資料夾？")) return; KC.S.settings.hiddenLib = []; c.done(); },
       hDelFile: function (d) { if (!confirm("刪除此檔案？")) return; if (/^s:/.test(d.id)) { var hl = KC.S.settings.hiddenLib = KC.S.settings.hiddenLib || []; hl.push(d.id); return c.done(); } var f = KC.S.files.filter(function (x) { return x.id === d.id; })[0]; if (f && f.pid) KCH.del(f.pid); KC.S.files = KC.S.files.filter(function (x) { return x.id !== d.id; }); c.done(); }
     };
-    function dl(url, name) { var a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    function dl(url, name) { if (/^data:/.test(url || "") && KC.fileView) return KC.fileView(url, name); var a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }   /* data: 網址改用頁面內檢視器（手機才打得開） */
     Object.keys(H).forEach(function (k) { c.H[k] = H[k]; });
     document.addEventListener("click", function (e) { var t = e.target.closest("a[data-do]"); if (t && H[t.dataset.do]) e.preventDefault(); });
     document.addEventListener("change", function (e) {
