@@ -47,6 +47,7 @@ var KCD = (function () {
   var css = document.createElement("style");
   css.textContent = ".dpill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:6px 12px;margin:3px;cursor:pointer;background:#fff;font-size:14px}.dpill.on{background:var(--ac,#7b4fa0);color:#fff;border-color:var(--ac,#7b4fa0)}" +
     ".dph{display:inline-block;position:relative;margin:4px}.dph img{width:104px;height:104px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;display:block}.dph .x{position:absolute;top:-6px;right:-6px;border-radius:50%;width:24px;height:24px;padding:0;line-height:22px}" +
+    ".hbst th,.hbst td{white-space:nowrap;padding:5px 6px}.hbst td:first-child{position:sticky;left:0;background:var(--card);z-index:1}" +
     ".dbeh button{padding:4px 10px;margin:2px;border:1px solid var(--line);border-radius:99px;background:#fff;cursor:pointer}.dbeh button.on{color:#fff}.dbeh button.on.ok{background:#2e9e5b}.dbeh button.on.wn{background:#e0a21b}.dbeh button.on.no{background:#d9534f}";
   document.head.appendChild(css);
 
@@ -125,14 +126,63 @@ var KCD = (function () {
       '<div class="row" style="margin-top:10px">' + (fin ? '<span class="badge ok">✔ 已回報 ' + E(fin.at) + "</span>" + '<button class="sm sec" data-do="dHbkSend">更新回報</button>' : '<button class="pri" data-do="dHbkSend">✅ 檢核完成，回報小隊老師與行政端</button>') + "</div>" +
       '<p class="mut" style="margin:6px 0 0">回報後，小隊老師在「✅ 任務檢核」、行政端在「📒 行前訓練單車手冊」會看到本次結果；之後修改也會即時更新。</p></div>';
   }
-  /* 行政長：正式活動 10 天手冊資料，先選天數再上傳 */
+  /* ---------- 10天正式環臺：每位學生每天上傳自己的心得（文字＋照片／PDF） ----------
+     資料：att["hbs:d<天>"][學生id] = { text, files:[{id,pid,name,size,type,thumb}], at }
+     學生端：每人只能上傳、看自己的；行政長另有「小隊員上傳狀態」表（只看有沒有交，看不到內容）
+     教師端、行政端：小隊員 × 10 天狀態表，點格子可看內容 */
+  var DAYS10 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+  function hbsRec(sid, d) { var m = KC.S.att["hbs:d" + d]; return m && m[sid] ? m[sid] : null; }
+  function hbsHas(sid, d) { var r = hbsRec(sid, d); return !!(r && ((r.text || "").trim() || (r.files || []).length)); }
+  function hbsMembers(tid) { return members(tid).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "zh-Hant"); }); }
+  function hbsFiles(L, edit, d) {
+    return (L || []).map(function (f) {
+      return f.thumb ? '<span class="dph"><img src="' + E(f.thumb) + '" alt="" data-do="hbsPh" data-pid="' + E(f.pid) + '" data-th="' + E(f.thumb) + '">' + (edit ? '<button class="dng x" data-do="hbsDel" data-d="' + d + '" data-id="' + E(f.id) + '">×</button>' : "") + "</span>"
+        : '<div class="row" style="gap:6px"><a href="#" data-do="dHbDl" data-pid="' + E(f.pid) + '" data-n="' + E(f.name) + '">📄 ' + E(f.name) + '</a><span class="mut">' + Math.round((f.size || 0) / 1024) + " KB</span>" + (edit ? '<button class="sm dng" data-do="hbsDel" data-d="' + d + '" data-id="' + E(f.id) + '">刪除</button>' : "") + "</div>";
+    }).join("");
+  }
+  function hbsContent(sid, d) {
+    var r = hbsRec(sid, d); if (!r || !hbsHas(sid, d)) return '<p class="mut" style="margin:0">尚未上傳</p>';
+    return ((r.text || "").trim() ? '<div style="white-space:pre-wrap;line-height:1.7;background:rgba(0,0,0,.03);border:1px solid var(--line);border-radius:10px;padding:8px 10px">' + E(r.text) + "</div>" : "") +
+      ((r.files || []).length ? '<div style="margin-top:6px">' + hbsFiles(r.files) + "</div>" : "") + '<p class="mut" style="font-size:12px;margin:4px 0 0">上傳時間：' + E(r.at || "") + "</p>";
+  }
+  /* 小隊員 × 10 天狀態表；content＝可點格子看內容（教師端、行政端） */
+  function hbsTable(tid, content) {
+    var ms = hbsMembers(tid), sel = ui.hbsSel || {};
+    var cnt = DAYS10.map(function (d) { return ms.filter(function (s) { return hbsHas(s.id, d); }).length; });
+    var h = '<div class="scroll"><table class="gt hbst"><tr><th>姓名</th>' + DAYS10.map(function (d) { return '<th style="text-align:center">D' + d + "</th>"; }).join("") + '<th style="text-align:center">已交</th></tr>' +
+      '<tr style="background:rgba(0,0,0,.03)"><td class="mut">已交人數</td>' + cnt.map(function (n) { return '<td style="text-align:center"><small>' + n + "/" + ms.length + "</small></td>"; }).join("") + "<td></td></tr>" +
+      ms.map(function (s) {
+        var n = 0; return "<tr><td>" + E(s.name) + "</td>" + DAYS10.map(function (d) {
+          var ok = hbsHas(s.id, d); if (ok) n++; var on = content && sel.sid === s.id && sel.d === d;
+          return '<td style="text-align:center' + (on ? ";background:rgba(58,123,213,.15)" : "") + (content && ok ? ';cursor:pointer" data-do="hbsSee" data-s="' + E(s.id) + '" data-d="' + d + '" title="點一下看內容"' : '"') + ">" + (ok ? '<span class="badge ok">✔</span>' : '<span class="mut">—</span>') + "</td>";
+        }).join("") + '<td style="text-align:center">' + chip([n, 10]) + "</td></tr>";
+      }).join("") + "</table></div>";
+    if (content && sel.sid && sel.tid === tid) {
+      var st = KC.student(sel.sid);
+      if (st) h += '<div class="card" id="hbsDet" style="margin-top:10px;border:2px solid #3a7bd5"><div class="row" style="justify-content:space-between"><h4 style="margin:0">' + E(st.name) + "　Day " + sel.d + " 心得</h4><span>" +
+        '<button class="sm sec" data-do="hbsSee" data-s="' + E(sel.sid) + '" data-d="' + (sel.d - 1) + '"' + (sel.d > 1 ? "" : " disabled") + '>‹ 前一天</button> <button class="sm sec" data-do="hbsSee" data-s="' + E(sel.sid) + '" data-d="' + (sel.d + 1) + '"' + (sel.d < 10 ? "" : " disabled") + '>後一天 ›</button> <button class="sm sec" data-do="hbsSee" data-s="">關閉</button></span></div>' + hbsContent(sel.sid, sel.d) + "</div>";
+    }
+    var old = (KC.S.att["hb:main"] || {})[tid] || {}, oldN = DAYS10.filter(function (d) { return (old["d" + d] || []).length; });
+    if (content && oldN.length) h += '<details style="margin-top:8px"><summary class="mut">舊版：行政長代表小隊上傳的手冊檔案（' + oldN.length + " 天）</summary>" + oldN.map(function (d) { return "<div><b>Day " + d + "</b>　" + (old["d" + d] || []).map(function (f) { return '<a href="#" data-do="dHbDl" data-pid="' + E(f.pid) + '" data-n="' + E(f.name) + '">📄 ' + E(f.name) + "</a>"; }).join("　") + "</div>"; }).join("") + "</details>";
+    return h;
+  }
+  /* 學生端：自己的 10 天心得上傳；行政長多一張小隊員上傳狀態表（看不到內容） */
+  function hbsView() {
+    var me = ctxRef.me(); if (!me) return "";
+    var d = ui.hbsDay || 1, r = hbsRec(me.id, d) || {}, isAo = ((window.KCW && KCW.cadreRoles(me)) || []).indexOf("admin") >= 0;
+    var dr = (ui.hbsDraft || {})[d], txt = dr != null ? dr : (r.text || "");
+    var h = '<div class="card"><h3>📋 10天正式環臺　每日心得</h3><p class="mut" style="margin:0 0 6px">每天寫下自己的心得，可以直接輸入文字，也可以上傳手冊頁面的照片或 PDF（PDF 單檔上限 ' + Math.round(FMAX() / 1024) + " KB）。內容只有你自己、小隊老師與行政老師看得到。</p><div>" +
+      DAYS10.map(function (x) { var ok = hbsHas(me.id, x); return '<span class="dpill' + (d === x ? " on" : "") + '" data-do="hbsDay" data-d="' + x + '">Day ' + x + "<br><small>" + (ok ? "✔ 已上傳" : "未上傳") + "</small></span>"; }).join("") + "</div></div>" +
+      '<div class="card"><h4 style="margin:0 0 6px">Day ' + d + " 我的心得 " + (hbsHas(me.id, d) ? '<span class="badge ok">已上傳</span>' : '<span class="badge wn">未上傳</span>') + "</h4>" +
+      '<textarea id="hbs_t" data-d="' + d + '" style="min-height:150px" placeholder="寫下今天的騎乘心得、收穫與感想…">' + E(txt) + "</textarea>" +
+      ((r.files || []).length ? '<div style="margin-top:6px">' + hbsFiles(r.files, true, d) + "</div>" : "") +
+      '<div class="row" style="margin-top:8px"><button class="pri" data-do="hbsSave" data-d="' + d + '">💾 儲存心得</button><button class="sec" data-do="hbsPick" data-d="' + d + '">📎 上傳照片或 PDF</button>' + (r.at ? '<span class="mut">上次儲存：' + E(r.at) + "</span>" : "") + "</div></div>";
+    if (isAo) h += '<div class="card"><h3>🗂️ 小隊員上傳狀態（行政長）</h3><p class="mut" style="margin:0 0 6px">✔＝已上傳、—＝還沒上傳。這裡只看得到有沒有交，看不到同學的內容；請提醒還沒上傳的同學。</p>' + hbsTable(me.team, false) + "</div>";
+    return h;
+  }
+  /* 教師端幹部入口（行政長）／行政端修改：小隊員狀態＋內容；學生端幹部任務（行政長）：只有狀態 */
   function hbUpV(tid) {
-    var r = (KC.S.att["hb:main"] || {})[tid] || {}, d = ui.hbDay || 1, L = r["d" + d] || [];
-    var pick = '<div>' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (x) { var n = (r["d" + x] || []).length; return '<span class="dpill' + (d === x ? " on" : "") + '" data-do="dHbDay" data-d="' + x + '">Day ' + x + "<br><small>" + (n ? "✔ " + n + " 個檔" : "未上傳") + "</small></span>"; }).join("") + "</div>";
-    return '<div class="card"><h3>📋 10天正式環臺手冊上傳</h3><p class="mut" style="margin:0 0 6px">先選擇天數，再上傳當天的手冊資料（照片或 PDF）。單檔上限 ' + Math.round(FMAX() / 1024) + " KB；較大的檔案請改存雲端硬碟再回報行政。</p>" + pick + "</div>" +
-      '<div class="card"><h4 style="margin:0 0 6px">Day ' + d + ' <small class="mut">（' + L.length + " 個檔案）</small></h4>" + (L.map(function (f) {
-        return '<div class="row" style="gap:6px"><a href="#" data-do="dHbDl" data-pid="' + E(f.pid) + '" data-n="' + E(f.name) + '">📄 ' + E(f.name) + '</a><span class="mut">' + Math.round(f.size / 1024) + " KB　" + E(f.at) + '</span><button class="sm dng" data-do="dHbDel" data-d="' + d + '" data-id="' + E(f.id) + '">刪除</button></div>';
-      }).join("") || '<p class="mut" style="margin:0">尚未上傳</p>') + '<div class="row"><input type="file" accept="image/*,application/pdf" multiple data-dup="hb" data-d="' + d + '"></div></div>';
+    return '<div class="card"><h3>📋 10天正式環臺　小隊員每日心得</h3><p class="mut" style="margin:0 0 6px">每位小隊員在學生端「📋 環臺每日心得」上傳自己的心得。✔＝已上傳' + (ROLE !== "student" ? "，點 ✔ 可看內容" : "；這裡看不到同學的內容") + "。</p>" + hbsTable(tid, ROLE !== "student") + "</div>";
   }
 
   /* ---------- 任務檢核（行政端＝全部小隊；教師端＝自己小隊）---------- */
@@ -142,8 +192,8 @@ var KCD = (function () {
     var marked = x ? ms.filter(function (s) { return KC.statusFor(x, s); }).length : 0;
     var beh = A["beh:" + sid] || {}, nb = ms.filter(function (s) { return beh[s.id] && beh[s.id].r; }).length;
     var eco = (A["eco:" + sid] || {})[tid] || {}, ne = (eco.before ? 1 : 0) + (eco.after ? 1 : 0);
-    var inf = (((A["info:" + sid] || {})[tid]) || {}).list || [], hb = (A["hb:main"] || {})[tid] || {}, nh = 0;
-    for (var d = 1; d <= 10; d++) if ((hb["d" + d] || []).length) nh++;
+    var inf = (((A["info:" + sid] || {})[tid]) || {}).list || [], nh = 0, hm = members(tid);
+    for (var d = 1; d <= 10; d++) if (hm.length && hm.every(function (q) { return hbsHas(q.id, d); })) nh++;   /* 10 天中全隊都上傳心得的天數 */
     var gk = A["gear:" + sid] || {}, gdone = !!(gk["T:" + tid] && gk["T:" + tid].done);
     var hk = A["hbk:" + sid] || {}, nk = ms.filter(function (s) { return hk[s.id] && hk[s.id].r; }).length, vn = ((((A["info:" + sid] || {})[tid]) || {}).vids || []).length;
     return { att: [marked, ms.length], gear: [gdone ? 1 : 0, 1], beh: [nb, ms.length], eco: [ne, 2], info: [inf.length, 5], hbk: [nk, ms.length], vid: [Math.min(vn, 1), 1, vn], hb: [nh, 10], n: ms.length };
@@ -222,11 +272,14 @@ var KCD = (function () {
   }
   function ckChip(n, m) { var st = m && n >= m ? 2 : n > 0 ? 1 : 0; return '<span class="badge" style="background:' + (st === 2 ? "#2e9e5b" : st === 1 ? "#e0a21b" : "#d9534f") + ';color:#fff;white-space:nowrap">' + (st === 2 ? "✔" : "") + n + (m ? "/" + m : "") + "</span>"; }
   function hbCheck() {
-    ensureSessions(); var c = CK.hb, ts = ckTeams("hb"), days = c.day ? [c.day] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-    var full = 0, tot = ts.map(function (t) { var hb = (A_()["hb:main"] || {})["t" + t.no] || {}, n = 0; days.forEach(function (d) { if ((hb["d" + d] || []).length) n++; }); if (n === days.length) full++; return n; });
-    var h = ckCtl("hb") + '<div class="card"><h3>📋 10天正式環臺手冊繳交檢核（行政長）</h3><p>' + (c.day ? "Day " + c.day : "10 天") + " 已繳交完成的小隊 <b>" + full + "</b> / " + ts.length + "；尚未完成 <b style=\"color:#d9534f\">" + (ts.length - full) + '</b> 隊。</p><div class="scroll"><table class="gt"><tr><th>小隊</th><th>行政長</th>' + days.map(function (d) { return '<th style="text-align:center">D' + d + "</th>"; }).join("") + "<th>完成</th></tr>" +
-      ts.map(function (t, i) { var id = "t" + t.no, hb = (A_()["hb:main"] || {})[id] || {}; return '<tr style="' + (tot[i] === days.length ? "" : "background:rgba(217,83,79,.07)") + '"><td><a href="#" data-do="cTeam" data-k="hb" data-t="' + id + '"><b>' + KC.tcode(t) + "</b></a></td><td>" + E(t.roles.admin || "—") + "</td>" + days.map(function (d) { var n = (hb["d" + d] || []).length; return '<td style="text-align:center">' + (n ? '<span class="badge ok">' + n + "</span>" : '<span class="badge no">✘</span>') + "</td>"; }).join("") + '<td style="text-align:center">' + ckChip(tot[i], days.length) + "</td></tr>"; }).join("") + "</table></div></div>";
-    if (c.team || c.day) h += ts.map(function (t) { var id = "t" + t.no, hb = (A_()["hb:main"] || {})[id] || {}; return '<div class="card"><h4 style="margin:0 0 6px">' + KC.tcode(t) + "（行政長：" + E(t.roles.admin || "—") + "）</h4>" + days.map(function (d) { var L = hb["d" + d] || []; return "<div><b>Day " + d + "</b>　" + (L.map(function (f) { return '<a href="#" data-do="dHbDl" data-pid="' + E(f.pid) + '" data-n="' + E(f.name) + '">📄 ' + E(f.name) + "</a>"; }).join("　") || '<span class="mut">—</span>') + "</div>"; }).join("") + "</div>"; }).join("");
+    ensureSessions(); var c = CK.hb, ts = ckTeams("hb"), days = c.day ? [c.day] : DAYS10;
+    var tot = 0, done = 0;
+    var rows = ts.map(function (t) {
+      var id = "t" + t.no, ms = hbsMembers(id), cells = days.map(function (d) { var n = ms.filter(function (s) { return hbsHas(s.id, d); }).length; tot += ms.length; done += n; return '<td style="text-align:center">' + chip([n, ms.length]) + "</td>"; }).join("");
+      return '<tr><td><a href="#" data-do="cTeam" data-k="hb" data-t="' + id + '"><b>' + KC.tcode(t) + "</b></a></td><td>" + ms.length + "</td>" + cells + "</tr>";
+    }).join("");
+    var h = ckCtl("hb") + '<div class="card"><h3>📋 10天正式環臺　每日心得上傳統計</h3><p class="mut" style="margin:0 0 6px">每位學生每天在學生端上傳自己的心得。表格為各小隊已上傳人數／小隊人數；點小隊名稱可看每位隊員的上傳狀態與內容。</p><p>' + (c.day ? "Day " + c.day : "10 天") + " 合計已上傳 <b>" + done + "</b> / " + tot + ' 人次。</p><div class="scroll"><table class="gt"><tr><th>小隊</th><th>人數</th>' + days.map(function (d) { return '<th style="text-align:center">D' + d + "</th>"; }).join("") + "</tr>" + rows + "</table></div></div>";
+    if (c.team) { var tt = tinfo(c.team); h += '<div class="card"><h3>' + (tt ? KC.tcode(tt) : "") + "　小隊員每日心得</h3><p class=\"mut\" style=\"margin:0 0 6px\">點 ✔ 可看內容。</p>" + hbsTable(c.team, true) + "</div>"; }
     return h;
   }
   /* 行政端：行前訓練小隊員手冊繳交統計 */
@@ -332,6 +385,7 @@ var KCD = (function () {
     var tabs = ctx.TABS;
     if (role === "teacher" || role === "student") {
       var i = tabs.map(function (x) { return x[0]; }).indexOf("crew"); tabs.splice(i < 0 ? tabs.length : i + 1, 0, ["duty", role === "student" ? "🎖️ 幹部任務" : "🎖️ 幹部入口"]); ctx.V.duty = function () { if (ensureSessions()) KC.save(); return dutyView(); };
+      if (role === "student") { tabs.splice(i < 0 ? tabs.length : i + 1, 0, ["hbs", "📋 環臺每日心得"]); ctx.V.hbs = hbsView; }   /* 所有學生都有 */
       if (role === "teacher" || role === "student") { tabs.push(["dreport", "✅ 任務檢核"]); ctx.V.dreport = function () { if (ensureSessions()) KC.save(); return reportView(); }; }
     } else { var j = tabs.map(function (x) { return x[0]; }).indexOf("gear"); tabs.splice(j < 0 ? tabs.length : j + 1, 0, ["dreport", "✅ 任務檢核"]); ctx.V.dreport = function () { if (ensureSessions()) KC.save(); return reportView(); }; }
     var H = ctx.H;
@@ -401,6 +455,34 @@ var KCD = (function () {
       ctx.done();
     };
     H.dHbDel = function (d) { if (!confirm("刪除這個檔案？")) return; var r = ((KC.S.att["hb:main"] || {})[myTid()] || {}), L = r["d" + d.d] || []; L.forEach(function (f) { if (f.id === d.id) KCH.del(f.pid); }); r["d" + d.d] = L.filter(function (f) { return f.id !== d.id; }); ctx.done(); };
+    /* ---- 10天環臺心得 ---- */
+    function hbsSet(d) { var me = ctx.me(), m = KC.S.att["hbs:d" + d] = KC.S.att["hbs:d" + d] || {}; return m[me.id] = m[me.id] || { text: "", files: [] }; }
+    document.addEventListener("input", function (e) { if (e.target && e.target.id === "hbs_t") { ui.hbsDraft = ui.hbsDraft || {}; ui.hbsDraft[e.target.dataset.d] = e.target.value; } });
+    H.hbsDay = function (d) { ui.hbsDay = +d.d; ctx.render(); };
+    H.hbsPh = function (d) { showPhoto(d.pid, d.th); };
+    H.hbsSave = function (d) {
+      var el = document.getElementById("hbs_t"), v = el ? el.value.trim() : "", r = hbsSet(+d.d);
+      if (!v && !(r.files || []).length) return alert("請輸入心得，或上傳照片／PDF");
+      r.text = v; r.at = stamp(); if (ui.hbsDraft) delete ui.hbsDraft[d.d]; ctx.done(); alert("✅ Day " + d.d + " 心得已儲存");
+    };
+    H.hbsPick = function (d) {
+      var inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*,application/pdf"; inp.multiple = true; inp.style.display = "none"; document.body.appendChild(inp);
+      inp.onchange = function () {
+        var fs = [].slice.call(inp.files || []); inp.remove(); if (!fs.length) return; var me = ctx.me(), day = +d.d, ok = [];
+        var el = document.getElementById("hbs_t"); if (el) { ui.hbsDraft = ui.hbsDraft || {}; ui.hbsDraft[day] = el.value; }
+        fs.reduce(function (p, f) { return p.then(function () {
+          var id = KC.uid(), pid = "hbs|d" + day + "|" + me.id + "|" + id;
+          if (/^image\//.test(f.type)) return photo(f).then(function (x) { return KCH.put(pid, x.big).then(function () { ok.push({ id: id, pid: pid, name: f.name, size: Math.round(x.big.length * .75), type: "image/jpeg", thumb: x.thumb }); }); });
+          if (f.size > FMAX()) { alert(f.name + " 超過 " + Math.round(FMAX() / 1024) + " KB，無法上傳"); return; }
+          return load(f).then(function (u) { return KCH.put(pid, u).then(function () { ok.push({ id: id, pid: pid, name: f.name, size: f.size, type: f.type }); }); });
+        }).catch(function (e) { alert(f.name + " 上傳失敗：" + (e && e.message || e)); }); }, Promise.resolve()).then(function () {
+          if (!ok.length) return; ctx.sync(); var r = hbsSet(day); r.files = (r.files || []).concat(ok); r.at = stamp(); ctx.done();
+        });
+      };
+      inp.click();
+    };
+    H.hbsDel = function (d) { if (!confirm("刪除這個檔案？")) return; var r = hbsSet(+d.d); (r.files || []).forEach(function (f) { if (f.id === d.id) KCH.del(f.pid); }); r.files = (r.files || []).filter(function (f) { return f.id !== d.id; }); r.at = stamp(); ctx.done(); };
+    H.hbsSee = function (d) { var tid = ROLE === "admin" ? (CK.hb.team || ui.team) : myTid(); ui.hbsSel = d.s ? { sid: d.s, d: +d.d, tid: tid } : {}; ctx.render(); if (d.s) setTimeout(function () { var x = document.getElementById("hbsDet"); if (x) x.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, 30); };
     H.dHbDl = function (d, el, ev) { if (ev) ev.preventDefault(); KCH.get(d.pid).then(function (u) { if (!u) return alert("找不到檔案"); var a = document.createElement("a"); a.href = u; a.download = d.n; document.body.appendChild(a); a.click(); a.remove(); }); };
     document.addEventListener("change", function (e) {
       var t = e.target, ds = t.dataset || {};
