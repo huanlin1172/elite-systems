@@ -252,7 +252,7 @@ var KCW = (function () {
       var c = { 出席: 0, 遲到: 0, 請假: 0, 缺席: 0, "": 0 }, pend = 0, no = KC.sessNo(x), who = { 遲到: [], 請假: [], 缺席: [] };
       ss.forEach(function (s) {
         var v = KC.statusFor(x, s), lv = no && S.leaves.filter(function (l) { return l.sid === s.id && l.kind === "pt" && +l.n === no && l.status !== "rejected"; })[0], pd = false;
-        if ((v === "" || v === "缺席") && lv && lv.status === "pending") { v = "請假"; pend++; pd = true; }   /* 已送出、待審核的假單也算請假 */
+        if (v === "請假" && lv && lv.status === "pending") { pend++; pd = true; }   /* 已送出、待審核的假單也算請假（statusFor 已帶入） */
         c[v]++;
         if (who[v]) who[v].push({ s: s, note: v === "請假" ? [lv ? String(lv.type || "").replace(/（.*）/, "") : (KC.tempLeave(x.id, s.id) ? "臨時請假" : ""), pd ? "待審" : ""].filter(Boolean).join("・") : "" });
       });

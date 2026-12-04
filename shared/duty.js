@@ -75,9 +75,9 @@ var KCD = (function () {
     ms.forEach(function (s) { cnt[x ? KC.statusFor(x, s) : ""]++; });
     var rows = ms.map(function (s) {
       var cur = x ? KC.statusFor(x, s) : "";
-      return "<tr><td>" + E(s.name) + KC.mkTag(sess(), s.id) + '</td><td><div class="seg">' + KC.STATUS.map(function (k, i) { return '<button class="' + (cur === k ? "on s" + i : "") + '" data-do="dMark" data-s="' + E(s.id) + '" data-v="' + k + '">' + k + "</button>"; }).join("") + "</div></td></tr>";
+      return "<tr><td>" + E(s.name) + KC.mkTag(sess(), s.id) + (x && KC.leaveTag ? KC.leaveTag(x, s) : "") + '</td><td><div class="seg">' + KC.STATUS.map(function (k, i) { return '<button class="' + (cur === k ? "on s" + i : "") + '" data-do="dMark" data-s="' + E(s.id) + '" data-v="' + k + '">' + k + "</button>"; }).join("") + "</div></td></tr>";
     }).join("");
-    return '<div class="card"><h3>小隊員點名　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練 " + TR[ui.n - 1][0] + '</small></h3><p class="mut">出席 ' + cnt.出席 + "　遲到 " + cnt.遲到 + "　請假 " + cnt.請假 + "　缺席 " + cnt.缺席 + "　未點 " + cnt[""] + '（已核准請假自動帶入）</p><div class="row"><button class="sec" data-do="dAllIn">未點名者全部出席</button><button class="dng" data-do="dClr">一鍵取消點名</button></div><div class="scroll"><table><tr><th>姓名</th><th>狀態</th></tr>' + rows + "</table></div></div>" +
+    return '<div class="card"><h3>小隊員點名　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練 " + TR[ui.n - 1][0] + '</small></h3><p class="mut">出席 ' + cnt.出席 + "　遲到 " + cnt.遲到 + "　請假 " + cnt.請假 + "　缺席 " + cnt.缺席 + "　未點 " + cnt[""] + '（學生送出假單後自動帶入請假，含審核中）</p><div class="row"><button class="sec" data-do="dAllIn">未點名者全部出席</button><button class="dng" data-do="dClr">一鍵取消點名</button></div><div class="scroll"><table><tr><th>姓名</th><th>狀態</th></tr>' + rows + "</table></div></div>" +
       '<div class="card"><h3>裝備檢核</h3><p class="mut">依「裝備檢核表」逐位檢查本小隊隊員的必帶裝備。</p><div class="row"><button class="pri" data-do="dGear">開啟本場次裝備檢核 →</button></div></div>';
   }
   function viceV(tid, t) {

@@ -290,15 +290,21 @@
   KC.approvedLeave = function (sid, date) {
     return KC.S.leaves.some(function (l) { return l.sid === sid && l.status === "approved" && l.date === date; });
   };
-  /* 某學生在某場次的狀態：老師點名結果 > 已核准請假 > 未點名 */
+  /* 某學生在某場次的假單：已核准或審核中（待審核、待上傳紙本）都算；已退回不算 */
+  KC.leaveFor = function (sess, st) {
+    var no = KC.sessNo(sess);
+    return KC.S.leaves.filter(function (l) { return l.sid === st.id && (l.status === "approved" || l.status === "pending") && (l.kind === "pt" ? no && +l.n === no : l.date === sess.date); })[0] || null;
+  };
+  /* 某學生在某場次的狀態：已送出假單（含審核中）> 老師點名結果 > 臨時請假 > 未點名
+     學生送出假單後，點名、裝備檢核就先顯示請假，不必等行政核准 */
   KC.statusFor = function (sess, st) {
-    var a = (KC.S.att[sess.id] || {})[st.id];
-    if (a === "缺席" && KC.S.leaves.some(function (l) { return l.sid === st.id && l.status === "approved" && l.kind === "pt" && l.n === KC.sessNo(sess); })) return "請假";   /* 缺席後補請假核准 → 改顯示請假 */
+    var a = (KC.S.att[sess.id] || {})[st.id], lv = KC.leaveFor(sess, st);
+    if (lv && (!a || a === "缺席")) return "請假";
     if (a) return a;
     if (KC.tempLeave(sess.id, st.id)) return "請假";
-    if (KC.S.leaves.some(function (l) { return l.sid === st.id && l.status === "approved" && l.kind === "pt" && l.n === KC.sessNo(sess); })) return "請假";
-    return KC.approvedLeave(st.id, sess.date) ? "請假" : "";
+    return "";
   };
+  KC.leaveTag = function (sess, st) { var l = sess && KC.leaveFor(sess, st); return l ? ' <span class="badge ' + (l.status === "approved" ? "ok" : "wn") + '" style="font-size:11px">' + (l.status === "approved" ? "假單已核准" : "假單審核中") + "</span>" : ""; };
   KC.csv = function (name, rows) {
     var t = rows.map(function (r) { return r.map(function (c) { return '"' + String(c == null ? "" : c).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
     var a = document.createElement("a");

@@ -44,10 +44,10 @@ var KCG = (function () {
   function ZI(k) { var r; ZONES.forEach(function (z) { z.items.forEach(function (i) { if (i[0] === k) r = z; }); }); return r; }
   function who(s) { var t = KC.team(s.team); return E(s.name) + KC.mkTag(ui.sess, s.id) + (!scope() && t ? '<small class="mut">（' + E(t.name.replace(/\s+/g, "").replace("小隊", "隊")) + "）</small>" : ""); }
 
-  /* 本次訓練已完成請假（假單已核准）的隊員 */
+  /* 本次訓練已送出假單（已核准或審核中）的隊員 */
   function onLeave(s) {
     var x = KC.S.sessions.filter(function (y) { return y.id === ui.sess; })[0]; if (!x) return false;
-    return KC.S.leaves.some(function (l) { return l.sid === s.id && l.status === "approved" && (l.kind === "pt" ? +l.n === KC.sessNo(x) : false); }) || (KC.approvedLeave ? !!KC.approvedLeave(s.id, x.date) : false);
+    return !!(KC.leaveFor ? KC.leaveFor(x, s) : null);   /* 已核准或審核中的假單都算 */
   }
   function itemCard(z, it, ss) {
     var k = it[0], bad = ss.filter(function (s) { return missOf(ui.sess, s.id).indexOf(k) >= 0; }).length;
