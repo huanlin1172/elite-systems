@@ -167,6 +167,7 @@ var KCD = (function () {
     h += '<div class="card"><h3>' + KC.tcode(t) + "（" + E(t.teacher) + "）　" + TR[ui.n - 1][1] + "行前訓練 " + TR[ui.n - 1][0] + "</h3>";
     h += "<h4>🧭 出缺席（小隊長：" + E(t.roles.leader || "—") + "）</h4><p>出席 <b>" + c.出席.length + "</b>　遲到 <b>" + c.遲到.length + "</b>　請假 <b>" + c.請假.length + "</b>　缺席 <b>" + c.缺席.length + "</b>　未點 <b>" + c.未點.length + "</b></p>" +
       ["缺席", "遲到", "請假", "未點"].map(function (k) { return c[k].length ? '<p class="mut" style="margin:0"><b>' + k + "：</b>" + c[k].map(E).join("、") + "</p>" : ""; }).join("");
+    if (window.KCG && KCG.load) KCG.load();
     var gk = A["gear:" + sid] || {}, miss = {}; ms.forEach(function (s) { var r = gk[s.id]; if (r && r.m) Object.keys(r.m).forEach(function (k) { (miss[k] = miss[k] || []).push(s.name); }); });
     h += "<h4>🧰 裝備檢核（小隊長：" + E(t.roles.leader || "—") + "）" + (gk["T:" + tid] ? ' <span class="badge ok">已確認完成</span>' : ' <span class="badge wn">尚未確認</span>') + "</h4>" + (Object.keys(miss).length ? Object.keys(miss).map(function (k) { return '<p class="mut" style="margin:0"><b>' + E(KCG.NAME[k] || k) + "（" + miss[k].length + "）：</b>" + miss[k].map(E).join("、") + "</p>"; }).join("") : '<p class="mut">無未帶品項</p>');
     var beh = A["beh:" + sid] || {}, sp = (((A["sp:" + sid] || {})[tid]) || {}).items || [];

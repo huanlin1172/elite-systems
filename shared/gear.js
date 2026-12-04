@@ -4,12 +4,20 @@
 var KCG = (function () {
   var E = KC.esc;
   if (window.ACT !== "g10") return { enabled: false };
-  var ZONES = [
+  /* 預設品項；行政端可在「✏️ 檢核品項設定」改名稱、拖曳排序、新增／刪除，存在 settings.gearCfg = {zones:[{id,name,items:[[代碼,名稱]]}], gone:[[代碼,名稱]]} */
+  var DEF = [
     { id: "body", name: "🦺 人身安全類", items: [["helmet", "安全帽"], ["glass", "運動型防風眼鏡"], ["gloves", "單車手套"], ["bottle", "單車水壺（公發）"], ["light", "前後車燈"], ["shoes", "全包式運動鞋"], ["rain", "輕便雨衣"], ["kit", "康橋車衣＆風衣外套（含帽套）"]] },
     { id: "other", name: "🎒 其他物品", items: [["cutlery", "環保餐具"], ["nhi", "健保卡"]] }
   ];
-  var ALL = [], NAME = {};
-  ZONES.forEach(function (z) { z.items.forEach(function (i) { ALL.push(i[0]); NAME[i[0]] = i[1]; }); });
+  var ZONES = [], ALL = [], NAME = {};   /* 原地更新，讓其他模組拿到的 KCG.ALL／KCG.NAME 也跟著變 */
+  function load() {
+    var c = (KC.S && KC.S.settings || {}).gearCfg, src = c && c.zones && c.zones.length ? c.zones : DEF;
+    ZONES.length = 0; ALL.length = 0; Object.keys(NAME).forEach(function (k) { delete NAME[k]; });
+    src.forEach(function (z) { ZONES.push({ id: z.id, name: z.name, items: (z.items || []).map(function (i) { return [i[0], i[1]]; }) }); (z.items || []).forEach(function (i) { ALL.push(i[0]); NAME[i[0]] = i[1]; }); });
+    DEF.forEach(function (z) { z.items.forEach(function (i) { if (!NAME[i[0]]) NAME[i[0]] = i[1]; }); });
+    ((c && c.gone) || []).forEach(function (g) { if (!NAME[g[0]]) NAME[g[0]] = g[1]; });   /* 已刪除品項：舊紀錄仍能顯示名稱 */
+  }
+  load();
   var ROLE = "", CTX = null;
   function scope() { if (ROLE === "student") { var m = CTX && CTX.me(); return m ? m.team : "none"; } return ROLE === "teacher" && window.KCW && KCW.scopeTeam ? KCW.scopeTeam("teacher") : ""; }
   var ui = { sess: "", team: "", zone: "", q: "" };
@@ -69,7 +77,7 @@ var KCG = (function () {
     return h;
   }
   var css = document.createElement("style");
-  css.textContent = ".gi.lv{background:#eef1f5;color:#6b7280;border-style:dashed}.glv{display:inline-block;margin-left:4px;font-size:11px;background:#6b7280;color:#fff;border-radius:99px;padding:0 6px;vertical-align:1px}.gih{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}.gp{margin-left:auto}.gm{display:flex;flex-wrap:wrap;gap:6px}.gi{border:1px solid var(--line);background:#fff;color:inherit;border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:34px}.gi.bad{background:#d9534f;border-color:#d9534f;color:#fff}" +
+  css.textContent = ".gedit>summary{cursor:pointer}.gedl{list-style:none;margin:0;padding:0;min-height:36px;border:1px dashed var(--line);border-radius:10px}.gedi{display:flex;align-items:center;gap:6px;padding:5px 6px;border-bottom:1px solid var(--line);background:var(--card)}.gedi:last-child{border-bottom:0}.gedi input{flex:1;min-width:0}.gh{cursor:grab;touch-action:none;user-select:none;font-size:20px;color:var(--mut);padding:0 6px}.gedi.gdrag{opacity:.7;box-shadow:0 4px 14px rgba(0,0,0,.18)}.gi.lv{background:#eef1f5;color:#6b7280;border-style:dashed}.glv{display:inline-block;margin-left:4px;font-size:11px;background:#6b7280;color:#fff;border-radius:99px;padding:0 6px;vertical-align:1px}.gih{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}.gp{margin-left:auto}.gm{display:flex;flex-wrap:wrap;gap:6px}.gi{border:1px solid var(--line);background:#fff;color:inherit;border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;min-height:34px}.gi.bad{background:#d9534f;border-color:#d9534f;color:#fff}" +
     ".gn{width:100%;box-sizing:border-box}.gchip{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:5px 12px;margin:2px;cursor:pointer;background:#fff;font-size:14px}.gchip.on{background:#333;color:#fff;border-color:#333}";
   document.head.appendChild(css);
 
@@ -99,15 +107,26 @@ var KCG = (function () {
     }); });
     return head + h + '<div style="margin:6px 0">' + [["", "全部"]].concat(ZONES.map(function (z) { return [z.id, z.name]; })).map(function (z) { return '<span class="gchip' + (ui.zone === z[0] ? " on" : "") + '" data-do="gZone" data-z="' + z[0] + '">' + z[1] + "</span>"; }).join("") + "</div>" + items;
   }
+  function editor() {
+    if (ROLE !== "admin") return "";
+    var cust = !!((KC.S.settings || {}).gearCfg || {}).zones;
+    return '<details class="card gedit" data-gedit' + (ui.ed ? " open" : "") + '><summary><b>✏️ 檢核品項設定</b>　<span class="mut" style="font-size:13px">修改品項名稱、按住 ⠿ 拖曳調整順序；存檔後教師端、學生端（小隊長）立即同步' + (cust ? "（目前為自訂品項）" : "") + "</span></summary>" +
+      ZONES.map(function (z) {
+        return '<div class="gez"><div class="row" style="gap:6px;margin:10px 0 4px"><span class="mut">分區名稱</span><input data-gzn="' + E(z.id) + '" value="' + E(z.name) + '" style="flex:1;max-width:320px"></div><ul class="gedl" data-z="' + E(z.id) + '">' +
+          z.items.map(function (i) { return '<li class="gedi" data-k="' + E(i[0]) + '"><span class="gh" title="按住拖曳調整順序">⠿</span><input data-gin="' + E(i[0]) + '" value="' + E(i[1]) + '"><button class="sm dng" data-do="gItemDel" data-k="' + E(i[0]) + '">刪除</button></li>'; }).join("") +
+          '</ul><div class="row" style="gap:6px"><input id="gnew_' + E(z.id) + '" placeholder="新增品項名稱" style="flex:1;max-width:320px"><button class="sm pri" data-do="gItemAdd" data-z="' + E(z.id) + '">＋ 新增到此分區</button></div></div>';
+      }).join("") + '<div class="row" style="margin-top:10px">' + (cust ? '<button class="sm sec" data-do="gCfgReset">恢復預設品項</button>' : "") + '<span class="mut" style="font-size:12px">改名稱不影響已勾選的紀錄；刪除品項後，歷次紀錄保留但不再列入檢核與統計。</span></div></details>';
+  }
   function view() {
+    load();
     if (window.KCD && KCD.ensureSessions && KCD.ensureSessions()) KC.save();
-    if (ui.sess === "all") return viewAll();
+    if (ui.sess === "all") return editor() + viewAll();
     var x = curSess();
     if (!x) return '<div class="card"><h3>裝備檢核</h3><p class="mut">尚無訓練場次。</p></div>';
     var ss = students(), tid = tidNow();
     var items = []; ZONES.forEach(function (z) { if (ui.zone && z.id !== ui.zone) return; z.items.forEach(function (it) { items.push(itemCard(z, it, ss)); }); });
     var notes = '<div class="card"><h4 style="margin:0 0 6px">備註（選填）</h4>' + ss.map(function (s) { var r = rec(s.id); return '<div class="row" style="gap:6px"><span style="min-width:72px">' + E(s.name) + '</span><input class="gn" style="flex:1;margin:0" data-gnote="' + E(s.id) + '" placeholder="例：安全帽破損、借用雨衣" value="' + E(r && r.note || "") + '"></div>'; }).join("") + "</div>";
-    return '<div class="card"><h3>🧰 行前訓練裝備檢核</h3><p class="mut" style="margin:0 0 6px">預設全員都有帶；只要點選<b>沒帶</b>的隊員姓名（會變紅色），再按一次取消。</p><div class="row"><select data-do="gSess"><option value="all">📚 全部行前訓練（同時檢核六次）</option>' + sessions().map(function (y) { return '<option value="' + y.id + '"' + (y.id === ui.sess ? " selected" : "") + ">" + E(y.date) + " " + E(y.title) + "</option>"; }).join("") + "</select>" +
+    return editor() + '<div class="card"><h3>🧰 行前訓練裝備檢核</h3><p class="mut" style="margin:0 0 6px">預設全員都有帶；只要點選<b>沒帶</b>的隊員姓名（會變紅色），再按一次取消。</p><div class="row"><select data-do="gSess"><option value="all">📚 全部行前訓練（同時檢核六次）</option>' + sessions().map(function (y) { return '<option value="' + y.id + '"' + (y.id === ui.sess ? " selected" : "") + ">" + E(y.date) + " " + E(y.title) + "</option>"; }).join("") + "</select>" +
       (scope() ? "" : '<select data-do="gTeam"><option value="">全部' + KC.cfg.unit + "</option>" + KC.S.teams.map(function (t) { return '<option value="' + t.id + '"' + (t.id === ui.team ? " selected" : "") + ">" + E(t.name) + "</option>"; }).join("") + "</select>") +
       '<input id="gq" placeholder="搜尋姓名／班級" value="' + E(ui.q) + '" style="width:150px"><button class="sec" data-do="gSearch">搜尋</button></div>' +
       '<div style="margin:6px 0"><span class="mut">分區：</span>' + [["", "全部"]].concat(ZONES.map(function (z) { return [z.id, z.name]; })).map(function (z) { return '<span class="gchip' + (ui.zone === z[0] ? " on" : "") + '" data-do="gZone" data-z="' + z[0] + '">' + z[1] + "</span>"; }).join("") + "</div>" +
@@ -128,6 +147,48 @@ var KCG = (function () {
       var old = g.querySelectorAll("#grep,#gmat"); var h = document.createElement("div"); h.innerHTML = reportHtml(ss);
       old.forEach(function (o) { o.remove(); }); while (h.lastChild) g.insertBefore(h.lastChild, g.firstChild);
     };
+    /* ---- 品項設定（行政端） ---- */
+    function cfgEdit(fn) {
+      ctx.sync(); load(); var c = (KC.S.settings || {}).gearCfg || {}, z = ZONES.map(function (q) { return { id: q.id, name: q.name, items: q.items.map(function (i) { return [i[0], i[1]]; }) }; }), g = (c.gone || []).slice();
+      if (fn(z, g) === false) return; KC.S.settings.gearCfg = { zones: z, gone: g, at: new Date().toISOString() }; ui.ed = true; ctx.done();
+    }
+    H.gItemAdd = function (d) {
+      var el = document.getElementById("gnew_" + d.z), v = el ? el.value.trim() : ""; if (!v) return alert("請輸入品項名稱");
+      cfgEdit(function (z) { z.forEach(function (q) { if (q.id === d.z) q.items.push(["c" + KC.uid(), v]); }); });
+    };
+    H.gItemDel = function (d) {
+      if (!confirm("刪除「" + (NAME[d.k] || d.k) + "」這個檢核品項？\n已勾選的歷次紀錄會保留，但不再列入檢核與統計。")) return;
+      cfgEdit(function (z, g) { z.forEach(function (q) { q.items = q.items.filter(function (i) { if (i[0] === d.k) g.push([i[0], i[1]]); return i[0] !== d.k; }); }); });
+    };
+    H.gCfgReset = function () { if (!confirm("恢復成系統預設的 10 個品項與名稱、順序？")) return; ctx.sync(); delete KC.S.settings.gearCfg; ui.ed = true; ctx.done(); };
+    document.addEventListener("toggle", function (e) { if (e.target && e.target.matches && e.target.matches("details[data-gedit]")) ui.ed = e.target.open; }, true);
+    document.addEventListener("change", function (e) {
+      var t = e.target; if (!t.dataset) return; var v = (t.value || "").trim();
+      if (t.dataset.gin != null) { if (!v) { t.value = NAME[t.dataset.gin] || ""; return alert("品項名稱不能空白"); } cfgEdit(function (z) { z.forEach(function (q) { q.items.forEach(function (i) { if (i[0] === t.dataset.gin) i[1] = v; }); }); }); }
+      else if (t.dataset.gzn != null) { if (!v) return; cfgEdit(function (z) { z.forEach(function (q) { if (q.id === t.dataset.gzn) q.name = v; }); }); }
+    });
+    (function () {   /* 按住 ⠿ 拖曳排序（滑鼠與手機皆可，可拖到另一個分區） */
+      var drag = null;
+      document.addEventListener("pointerdown", function (e) { var h = e.target.closest && e.target.closest(".gedit .gh"); if (!h || e.button > 0) return; drag = h.closest(".gedi"); drag.classList.add("gdrag"); KC.hold = true; e.preventDefault(); });
+      document.addEventListener("pointermove", function (e) {
+        if (!drag) return; e.preventDefault(); drag.style.visibility = "hidden"; var el = document.elementFromPoint(e.clientX, e.clientY); drag.style.visibility = "";
+        var li = el && el.closest && el.closest(".gedit .gedi"), ul = el && el.closest && el.closest(".gedit .gedl");
+        if (li && li !== drag) { var r = li.getBoundingClientRect(); li.parentNode.insertBefore(drag, e.clientY > r.top + r.height / 2 ? li.nextSibling : li); }
+        else if (ul && !li && !ul.contains(drag)) ul.appendChild(drag);
+      });
+      document.addEventListener("touchmove", function (e) { if (drag) e.preventDefault(); }, { passive: false });
+      function end() {
+        if (!drag) return; KC.hold = false; drag.classList.remove("gdrag"); var box = drag.closest(".gedit"); drag = null; if (!box) return ctx.render();
+        var seen = {}, order = [].map.call(box.querySelectorAll(".gedl"), function (ul) { return { z: ul.getAttribute("data-z"), ks: [].map.call(ul.querySelectorAll(".gedi"), function (li) { return li.getAttribute("data-k"); }).filter(function (k) { if (seen[k]) return false; seen[k] = 1; return true; }) }; });
+        cfgEdit(function (z) {
+          var nm = {}; z.forEach(function (q) { q.items.forEach(function (i) { nm[i[0]] = i[1]; }); });
+          var same = true; order.forEach(function (o) { var q = z.filter(function (x) { return x.id === o.z; })[0]; if (!q) return; if (q.items.map(function (i) { return i[0]; }).join() !== o.ks.join()) same = false; q.items = o.ks.filter(function (k) { return nm[k] != null; }).map(function (k) { return [k, nm[k]]; }); });
+          z.forEach(function (q) { q.items.forEach(function (i) { delete nm[i[0]]; }); }); Object.keys(nm).forEach(function (k) { if (z[0]) z[z.length - 1].items.push([k, nm[k]]); });   /* 保險：沒出現在畫面上的品項不會遺失 */
+          if (same) return false;
+        });
+      }
+      document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+    })();
     H.gSess = function (d, el) { ui.sess = el.value; ctx.render(); };
     H.gTeam = function (d, el) { ui.team = el.value; ctx.render(); };
     H.gZone = function (d) { ui.zone = d.z; ctx.render(); };
@@ -141,7 +202,7 @@ var KCG = (function () {
     H.gItemClr = function (d) { var m = KC.S.att["gear:" + ui.sess] || {}; students().forEach(function (s) { if (m[s.id] && m[s.id].m) { delete m[s.id].m[d.k]; if (!Object.keys(m[s.id].m).length && !m[s.id].note) delete m[s.id]; } }); refresh(d.k); };
     H.gDone = function () { var t = tidNow(), m = KC.S.att["gear:" + ui.sess] = KC.S.att["gear:" + ui.sess] || {}; if (m["T:" + t] && m["T:" + t].done) delete m["T:" + t]; else m["T:" + t] = { done: 1, at: new Date().toISOString(), by: role }; ctx.done(); };
     H.gExp = function () {
-      var x = curSess(), rows = [["班級", "姓名", KC.cfg.unit, "未帶品項數", "未帶品項", "備註"].concat(ALL.map(function (k) { return NAME[k]; }))];
+      load(); var x = curSess(), rows = [["班級", "姓名", KC.cfg.unit, "未帶品項數", "未帶品項", "備註"].concat(ALL.map(function (k) { return NAME[k]; }))];
       students().forEach(function (s) { var ms = missOf(ui.sess, s.id), t = KC.team(s.team), r = rec(s.id); rows.push([s.cls, s.name, t ? t.name : "", ms.length, ms.map(function (k) { return NAME[k]; }).join("、"), r && r.note || ""].concat(ALL.map(function (k) { return ms.indexOf(k) >= 0 ? "未帶" : ""; }))); });
       var csv = "﻿" + rows.map(function (r) { return r.map(function (v) { return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
       var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "裝備檢核_" + x.date + ".csv"; document.body.appendChild(a); a.click(); a.remove();
@@ -153,7 +214,7 @@ var KCG = (function () {
   }
   /* 全部訓練的彙總：各品項備齊率、每位學生未帶累計（給行政總覽用）。只統計「已檢核」的小隊場次＝有任何裝備紀錄或已按「確認完成」 */
   function stats() {
-    var signed = KC.signed(), items = {}, per = {}, sess = [];
+    load(); var signed = KC.signed(), items = {}, per = {}, sess = [];
     ALL.forEach(function (k) { items[k] = { miss: 0, total: 0, who: [] }; });
     KC.S.sessions.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (y) {
       var m = KC.S.att["gear:" + y.id]; if (!m) return;
@@ -170,5 +231,5 @@ var KCG = (function () {
     });
     return { items: items, per: per, sess: sess };
   }
-  return { mount: mount, enabled: true, setSess: function (id) { ui.sess = id; }, stats: stats, ALL: ALL, NAME: NAME };
+  return { mount: mount, enabled: true, setSess: function (id) { ui.sess = id; }, stats: stats, load: load, ALL: ALL, NAME: NAME };
 })();

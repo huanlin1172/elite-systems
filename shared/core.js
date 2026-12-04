@@ -122,7 +122,8 @@
   function scheduleRerender() {
     if (rt || !KC.rerender) return;
     rt = setTimeout(function () {
-      rt = null; var a = document.activeElement, tag = a && a.tagName;
+      rt = null; if (KC.hold) { scheduleRerender(); return; }   /* 拖曳排序中先不重畫 */
+      var a = document.activeElement, tag = a && a.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") { if (a.type !== "checkbox" && a.type !== "button") return; }
       if (KC.rerender) KC.rerender();
     }, 700);
