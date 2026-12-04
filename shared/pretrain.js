@@ -157,9 +157,11 @@ var KCP = (function () {
   function docState(l, d) { return l.ok && l.ok[d.k] ? badge("已核准", "ok") : d.have ? badge("已上傳，待審", "wn") : badge(d.req ? "尚未繳交" : "尚未繳交（補訓完成前）", "no"); }
   function docRows(l, admin, stu) {
     return '<div style="margin-top:6px"><b>應繳文件</b>' + reqDocs(l).map(function (d) {
-      var view = d.k === "paper" ? (d.have ? '<a href="#" data-do="ptView" data-id="' + l.id + '">檢視</a>' : "") : (l[d.k] || []).map(function (it, i) { return '<a href="#" data-do="ptAttView" data-id="' + l.id + '" data-k="' + d.k + '" data-i="' + i + '">📎' + E(it.name) + "</a>"; }).join(" ");
+      var view = d.k === "paper" ? (d.have ? '<a href="#" data-do="ptView" data-id="' + l.id + '">檢視</a>' + (l.img.by ? ' <small class="mut">（' + E(l.img.by) + "）</small>" : "") : "") : (l[d.k] || []).map(function (it, i) { return '<a href="#" data-do="ptAttView" data-id="' + l.id + '" data-k="' + d.k + '" data-i="' + i + '">📎' + E(it.name) + "</a>"; }).join(" ");
       if (stu) return '<div style="margin:6px 0;padding:6px 8px;border:1px solid var(--line);border-radius:8px">' + (d.have ? "✔ " : "✘ ") + E(d.label) + "　" + docState(l, d) + "<br>" + (d.k === "paper" ? view : attList(l, d.k, !(l.ok && l.ok[d.k]))) + "<br>" + upBtn(l, d) + "</div>";
+      if (admin) view = d.k === "paper" ? view : attList(l, d.k, true);   /* 行政端可刪除、代傳 */
       return '<div style="margin:3px 0">' + (d.have ? "✔ " : "✘ ") + E(d.label) + "　" + docState(l, d) + "　" + view +
+        (admin ? ' <button class="sm sec" data-do="ptAdmUp" data-id="' + l.id + '" data-k="' + d.k + '">📎 ' + (d.k === "paper" ? (d.have ? "代為重新上傳" : "代為上傳") : "代為補傳") + "</button>" : "") +
         (admin && d.have ? ' <button class="sm ' + (l.ok && l.ok[d.k] ? "sec" : "pri") + '" data-do="ptDocOk" data-id="' + l.id + '" data-k="' + d.k + '">' + (l.ok && l.ok[d.k] ? "取消核准" : "核准此文件") + "</button>" : "") + "</div>";
     }).join("") + "</div>";
   }
@@ -179,7 +181,7 @@ var KCP = (function () {
   var DOCKIND = { docs: "證明文件", rec: "補訓紀錄" };
   function attList(l, k, edit) {
     var L = l[k] || [];
-    return L.map(function (it, i) { return '<span style="display:inline-block;margin:2px 8px 2px 0">📎 <a href="#" data-do="ptAttView" data-id="' + l.id + '" data-k="' + k + '" data-i="' + i + '">' + E(it.name) + "</a>" + (edit ? ' <a href="#" data-do="ptAttDel" data-id="' + l.id + '" data-k="' + k + '" data-i="' + i + '" style="color:var(--no)">✕</a>' : "") + "</span>"; }).join("") || '<span class="mut">尚未上傳</span>';
+    return L.map(function (it, i) { return '<span style="display:inline-block;margin:2px 8px 2px 0">📎 <a href="#" data-do="ptAttView" data-id="' + l.id + '" data-k="' + k + '" data-i="' + i + '">' + E(it.name) + "</a>" + (it.by ? ' <small class="mut">（' + E(it.by) + "）</small>" : "") + (edit ? ' <a href="#" data-do="ptAttDel" data-id="' + l.id + '" data-k="' + k + '" data-i="' + i + '" style="color:var(--no)">✕</a>' : "") + "</span>"; }).join("") || '<span class="mut">尚未上傳</span>';
   }
   function attBlock(l, k, hint) {
     return '<div style="margin-top:6px"><b>' + DOCKIND[k] + "</b>" + (hint ? '<span class="mut">（' + E(hint) + "）</span>" : "") + "<br>" + attList(l, k, true) +
@@ -362,7 +364,7 @@ var KCP = (function () {
       var s = KC.student(sel.sid) || { name: sel.sid, cls: "" };
       det = '<div class="card" id="lvDet" style="border:2px solid ' + col(sel) + '"><div class="row" style="justify-content:space-between"><h3 style="margin:0">' + E(s.cls) + " " + E(s.name) + "　第 " + sel.n + " 次" + E(C.noun) + (sel.date ? "（" + E(sel.date) + "）" : "") + '</h3><button class="sm sec" data-do="lvPick" data-id="">收合</button></div>' +
         "<p>" + E(sel.type) + "　" + stBadge(sel) + (sel.late ? " " + badge("逾期申請", "no") : "") + " " + doneBadge(sel) + "</p><p>事由：" + E(sel.reason) + '</p><p class="mut">補訓：' + E(mkText(sel)) + dealine(sel) + "　簽名：" + E(signTxt(sel)) + "</p>" +
-        docRows(sel, false) + mkLine(sel, false) + (sel.note ? '<p class="mut">行政備註：' + E(sel.note) + "</p>" : "") + '<p class="mut">申請時間：' + E((sel.at || "").replace("T", " ").slice(0, 16)) + "</p></div>";
+        docRows(sel, NROLE === "admin") + mkLine(sel, NROLE === "admin") + (sel.note ? '<p class="mut">行政備註：' + E(sel.note) + "</p>" : "") + '<p class="mut">申請時間：' + E((sel.at || "").replace("T", " ").slice(0, 16)) + "</p></div>";
     }
     var m2 = {}; L.forEach(function (l) { m2[l.id] = sig(l); }); try { localStorage.setItem(seenKey(), JSON.stringify(m2)); } catch (e) {}
     return '<div class="card"><h3>🔔 本小隊請假總覽</h3><p class="mut" style="margin:0 0 6px">依行前訓練場次排列；點隊員名字可看假單內容與應繳文件。核准由行政端執行，核准後該次點名會自動轉為「請假」。</p>' +
@@ -470,8 +472,9 @@ var KCP = (function () {
       var lim = KC.mode === "cloud" ? 600 * 1024 : 5 * 1024 * 1024, isPdf = /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
       var rd = function (file) { return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(file); }); };
       var get = isPdf ? (f.size > lim ? Promise.reject(new Error("PDF 超過 " + Math.round(lim / 1024) + " KB，請改拍照上傳或壓縮後再傳")) : rd(f)) : (window.KCD && KCD.photo ? KCD.photo(f).then(function (p) { return p.big; }) : Promise.reject(new Error("上傳功能未載入")));
-      get.then(function (u) { var id = KC.uid(), pid = "pa|" + d.id + "|" + id; return KCH.put(pid, u).then(function () {
-        ctx.sync(); var L = find(d.id); if (!L) return; var k = d.k; L[k] = L[k] || []; L[k].push({ id: id, pid: pid, name: f.name, mime: isPdf ? "application/pdf" : "image/jpeg", at: new Date().toISOString() }); ctx.done();
+      var byA = role === "admin";
+      return get.then(function (u) { var id = KC.uid(), pid = "pa|" + d.id + "|" + id; return KCH.put(pid, u).then(function () {
+        ctx.sync(); var L = find(d.id); if (!L) return; var k = d.k; L[k] = L[k] || []; L[k].push({ id: id, pid: pid, name: f.name, mime: isPdf ? "application/pdf" : "image/jpeg", at: new Date().toISOString(), by: byA ? "行政代傳" : "" }); ctx.done();
       }); }).catch(function (e) { alert("上傳失敗：" + (e && e.message || e)); });
     };
     H.ptAttDel = function (d, el, ev) { if (ev) ev.preventDefault(); var l = find(d.id); if (!l || !confirm("刪除這個檔案？")) return; var it = (l[d.k] || [])[+d.i]; if (it && it.pid) KCH.del(it.pid); (l[d.k] || []).splice(+d.i, 1); ctx.done(); };
@@ -506,8 +509,19 @@ var KCP = (function () {
       var f = el.files && el.files[0]; if (!f) return; if (!window.KCD || !KCD.photo) return alert("上傳功能未載入");
       KCD.photo(f).then(function (p) { var pid = "lv|" + d.id + "|" + Date.now(); return KCH.put(pid, p.big).then(function () {
         ctx.sync(); var l = find(d.id); if (!l) return; if (l.img && l.img.pid) KCH.del(l.img.pid);
-        l.img = { pid: pid, thumb: p.thumb, at: new Date().toISOString() }; if (l.status === "rejected") l.status = "pending"; ctx.done(); alert("已上傳，待行政端審核。審核通過後才算請假完成。");
+        l.img = { pid: pid, thumb: p.thumb, at: new Date().toISOString(), by: role === "admin" ? "行政代傳" : "" }; if (l.status === "rejected") l.status = "pending"; ctx.done();
+        alert(role === "admin" ? "已代為上傳紙本申請單。" : "已上傳，待行政端審核。審核通過後才算請假完成。");
       }); }).catch(function (e) { alert("上傳失敗：" + (e && e.message || e)); });
+    };
+    /* 行政端協助補件：用按鈕開檔案選擇（行政端 change 事件只處理下拉選單） */
+    H.ptAdmUp = function (d) {
+      var inp = document.createElement("input"); inp.type = "file"; inp.accept = d.k === "paper" ? "image/*" : "image/*,application/pdf"; inp.multiple = d.k !== "paper"; inp.style.display = "none"; document.body.appendChild(inp);
+      inp.onchange = function () {
+        var fs = [].slice.call(inp.files || []); inp.remove(); if (!fs.length) return; window.__ptByAdmin = true;
+        if (d.k === "paper") { H.ptUp({ id: d.id }, { files: fs }); return; }
+        fs.reduce(function (p, f) { return p.then(function () { return H.ptAtt({ id: d.id, k: d.k }, { files: [f] }); }); }, Promise.resolve());
+      };
+      inp.click();
     };
     H.ptMdate = function (d) { var l = find(d.id); if (!l) return; var v = prompt("補訓日期（YYYY-MM-DD）", l.mdate || ""); if (v === null) return; v = v.trim(); if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return alert("格式請用 YYYY-MM-DD"); l.mdate = v; ctx.done(); };
     H.ptDone = function (d) { var l = find(d.id); if (l) { l.done = d.v === "1"; l.doneAt = l.done ? new Date().toISOString() : ""; ctx.done(); } };
