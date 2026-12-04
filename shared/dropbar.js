@@ -85,10 +85,18 @@ var KCDB = (function () {
     L.sort(function (a, b) { return ord(a) - ord(b) || String(a.name).localeCompare(String(b.name), "zh-Hant"); });
     var cnt = { applied: 0, pending: 0, ok: 0, re: 0 }; L.forEach(function (s) { cnt[st(s.id)]++; });
     var V = ui.st ? L.filter(function (s) { return st(s.id) === ui.st; }) : L;
+    /* 已核准名單：依小隊列出使用彎把車的同學與人數 */
+    var okAll = Object.keys(A).filter(function (sid) { return st(sid) === "ok"; }).map(function (sid) { return KC.student(sid); }).filter(function (s) { return s && (!tm || s.team === tm); });
+    var tids = KC.S.teams.map(function (t) { return t.id; }).filter(function (id) { return !tm || id === tm; }).sort(function (a, b) { return +a.replace(/\D/g, "") - +b.replace(/\D/g, ""); });
+    var okCard = '<div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">✅ 已核准使用彎把車名單</h3><span>共 <b style="font-size:20px">' + okAll.length + '</b> 人 ' + (okAll.length ? '<button class="sm sec" data-do="dbCsv">匯出 CSV</button>' : "") + "</span></div>" +
+      '<div class="scroll"><table class="gt" style="margin-top:8px"><tr><th>小隊</th><th style="text-align:center">人數</th><th>名單</th></tr>' + tids.map(function (id) {
+        var M = okAll.filter(function (s) { return s.team === id; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name), "zh-Hant"); });
+        return "<tr" + (M.length ? "" : ' class="mut"') + "><td><b>" + E(KC.tcode(id)) + '</b></td><td style="text-align:center">' + (M.length ? "<b>" + M.length + "</b>" : "0") + "</td><td>" + (M.map(function (s) { return E(s.name); }).join("、") || "—") + "</td></tr>";
+      }).join("") + "</table></div></div>";
     var h = '<div class="card"><h3>🚲 彎把車申請' + (ROLE === "admin" ? "審核" : "") + '</h3><p class="mut" style="margin:0 0 6px">學生在學生端申請並上傳簽名後的同意書；' + (ROLE === "admin" ? "行政端可審核全部小隊" : "小隊老師可審核自己小隊") + "。退回時請寫明原因，學生端會跳出通知。</p>" +
       '<div class="row">' + (tm ? "" : '<select data-do="dbTeam"><option value="">全部小隊</option>' + KC.S.teams.map(function (t) { return '<option value="' + t.id + '"' + (ui.team === t.id ? " selected" : "") + ">" + E(KC.tcode(t.id)) + "</option>"; }).join("") + "</select>") +
       '<a class="dbbtn" href="' + DOCX + '" download="單車環臺彎把車使用風險知情同意書.docx">⬇️ 同意書 Word 檔</a></div>' +
-      '<div class="seg" style="margin-top:8px;flex-wrap:wrap">' + [["", "全部 " + L.length], ["pending", "待審核 " + cnt.pending], ["applied", "待上傳 " + cnt.applied], ["re", "已退回 " + cnt.re], ["ok", "已核准 " + cnt.ok]].map(function (x) { return '<button class="' + (ui.st === x[0] ? "on s2" : "") + '" data-do="dbSt" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div>";
+      '<div class="seg" style="margin-top:8px;flex-wrap:wrap">' + [["", "全部 " + L.length], ["pending", "待審核 " + cnt.pending], ["applied", "待上傳 " + cnt.applied], ["re", "已退回 " + cnt.re], ["ok", "已核准 " + cnt.ok]].map(function (x) { return '<button class="' + (ui.st === x[0] ? "on s2" : "") + '" data-do="dbSt" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div></div>" + okCard;
     if (!V.length) return h + '<div class="card"><p class="mut">目前沒有' + (ui.st ? "這個狀態的" : "") + "申請。</p></div>";
     return h + V.map(function (s) {
       var r = rec(s.id), c = r.chk || {}, sel = ui.sel === s.id, k = st(s.id);
@@ -157,6 +165,14 @@ var KCDB = (function () {
     } else {
       H.dbTeam = function (d, el) { ui.team = el.value; ctx.render(); };
       H.dbSt = function (d) { ui.st = d.v; ctx.render(); };
+      H.dbCsv = function () {
+        var tm = myTeam(), rows = [["小隊", "班級", "姓名", "學號", "核准時間", "審核者"]];
+        Object.keys(all()).filter(function (sid) { return st(sid) === "ok"; }).map(function (sid) { return KC.student(sid); }).filter(function (s) { return s && (!tm || s.team === tm); })
+          .sort(function (a, b) { return +String(a.team).replace(/\D/g, "") - +String(b.team).replace(/\D/g, "") || String(a.name).localeCompare(String(b.name), "zh-Hant"); })
+          .forEach(function (s) { var c = (rec(s.id) || {}).chk || {}; rows.push([KC.tcode(s.team), s.cls || "", s.name, s.id, c.at || "", c.by || ""]); });
+        var csv = "\ufeff" + rows.map(function (r) { return r.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(","); }).join("\r\n");
+        var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "彎把車核准名單.csv"; document.body.appendChild(a); a.click(); a.remove();
+      };
       H.dbChk = function (d) {
         var el = document.querySelector('[data-dbnote="' + d.s + '"]'), note = el ? el.value.trim() : "";
         if (d.v === "re" && !note) { alert("退回時請寫明原因，讓學生知道要怎麼修改"); if (el) el.focus(); return; }
