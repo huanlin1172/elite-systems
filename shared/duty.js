@@ -47,6 +47,7 @@ var KCD = (function () {
   var css = document.createElement("style");
   css.textContent = ".dpill{display:inline-block;border:1px solid var(--line);border-radius:99px;padding:6px 12px;margin:3px;cursor:pointer;background:#fff;font-size:14px}.dpill.on{background:var(--ac,#7b4fa0);color:#fff;border-color:var(--ac,#7b4fa0)}" +
     ".dph{display:inline-block;position:relative;margin:4px}.dph img{width:104px;height:104px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:zoom-in;display:block}.dph .x{position:absolute;top:-6px;right:-6px;border-radius:50%;width:24px;height:24px;padding:0;line-height:22px}" +
+    ".dbeh button.lt{background:#3a7bd5;color:#fff;border-color:#3a7bd5;opacity:1}" +
     ".hbst th,.hbst td{white-space:nowrap;padding:5px 6px}.hbst td:first-child{position:sticky;left:0;background:var(--card);z-index:1}" +
     ".dbeh button{padding:4px 10px;margin:2px;border:1px solid var(--line);border-radius:99px;background:#fff;cursor:pointer}.dbeh button.on{color:#fff}.dbeh button.on.ok{background:#2e9e5b}.dbeh button.on.wn{background:#e0a21b}.dbeh button.on.no{background:#d9534f}";
   document.head.appendChild(css);
@@ -114,23 +115,25 @@ var KCD = (function () {
   function adminV(tid) { return ui.adm === "hb" ? hbUpV(tid) : hbkV(tid); }
   /* 行政長：行前訓練後檢核每位小隊員的手冊書寫／繳交狀況，完成後回報小隊老師與行政端 */
   /* 繳交期限：att["hbk:ptN"].DL = { at:"YYYY-MM-DDTHH:MM", by, set }；超過期限後只有行政端能改 */
+  function hbkEff(r) { return r && r.late ? "已補繳" : (r && r.r) || ""; }   /* 行政端註記補繳日期者，狀態顯示「已補繳」 */
   function hbkDL(sid) { var d = ((KC.S.att["hbk:" + sid] || {}).DL || {}).at; return d || ""; }
   function hbkLocked(sid) { var d = hbkDL(sid); return !!d && ROLE !== "admin" && Date.now() > new Date(d).getTime(); }
   function dlFmt(d) { if (!d) return ""; var x = new Date(d); return (x.getMonth() + 1) + "/" + x.getDate() + " " + ("0" + x.getHours()).slice(-2) + ":" + ("0" + x.getMinutes()).slice(-2); }
   function hbkV(tid) {
     var ms = members(tid, sess()), A = KC.S.att["hbk:" + sess()] || {}, fin = A["T:" + tid], cnt = { 已完成: 0, 未完整: 0, 未繳交: 0, "": 0 }, late = 0;
     var dl = hbkDL(sess()), lock = hbkLocked(sess()), adm = ROLE === "admin", passed = dl && Date.now() > new Date(dl).getTime();
-    ms.forEach(function (s) { cnt[(A[s.id] || {}).r || ""]++; if ((A[s.id] || {}).late) late++; });
+    ms.forEach(function (s) { var e = hbkEff(A[s.id]); if (e === "已補繳") late++; else cnt[e]++; });
     var rows = ms.map(function (s) {
       var r = A[s.id] || {}, dis = lock ? " disabled" : "";
-      var lc = adm ? '<td><input type="date" data-dlate="' + E(s.id) + '" value="' + E(r.late || "") + '" title="補繳日期" style="min-width:130px"></td>' : '<td>' + (r.late ? '<span class="badge ok">補繳 ' + E(KC.md(r.late)) + "</span>" : '<span class="mut">—</span>') + "</td>";
-      return "<tr><td>" + E(s.name) + '</td><td class="dbeh">' + HBK.map(function (k) { return '<button class="' + HCLS[k] + (r.r === k ? " on" : "") + '" data-do="dHbk" data-s="' + E(s.id) + '" data-v="' + k + '"' + dis + ">" + k + "</button>"; }).join("") + '</td><td><input data-dhbk="' + E(s.id) + '" placeholder="說明（選填，例：缺第 3 頁心得）" value="' + E(r.note || "") + '" style="width:100%;min-width:140px"' + dis + "></td>" + lc + "</tr>";
+      var lc = adm ? '<td><input type="date" data-dlate="' + E(s.id) + '" value="' + E(r.late || "") + '" title="補繳日期" style="min-width:130px"></td>' : "";
+      var lb = r.late ? '<button class="lt on" disabled title="行政端註記補繳">✅ 已補繳 ' + E(KC.md(r.late)) + "</button>" : "";
+      return "<tr><td>" + E(s.name) + '</td><td class="dbeh">' + HBK.map(function (k) { return '<button class="' + HCLS[k] + (r.r === k && !r.late ? " on" : "") + '" data-do="dHbk" data-s="' + E(s.id) + '" data-v="' + k + '"' + (dis || (r.late && !adm ? " disabled" : "")) + ">" + k + "</button>"; }).join("") + lb + '</td><td><input data-dhbk="' + E(s.id) + '" placeholder="說明（選填，例：缺第 3 頁心得）" value="' + E(r.note || "") + '" style="width:100%;min-width:140px"' + dis + "></td>" + lc + "</tr>";
     }).join("");
     var dlBar = dl ? (passed ? '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--nob);color:var(--no)"><b>⏰ 已超過繳交期限（' + dlFmt(dl) + "）</b>" + (adm ? "，小隊老師與行政長已無法修改；行政端仍可修改，並可在「補繳」欄註記補繳日期。" : "，已無法再修改繳交狀態；補繳請洽行政端。") + "</div>"
       : '<div style="margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--wnb);color:var(--wn)">⏰ 繳交期限：<b>' + dlFmt(dl) + "</b> 前（期限後只有行政端可以修改）</div>") : "";
     return '<div class="card"><h3>📒 行前訓練單車手冊檢核　<small class="mut">' + TR[ui.n - 1][1] + "行前訓練 " + TR[ui.n - 1][0] + "</small></h3>" +
-      dlBar + '<p class="mut">訓練結束後，逐一檢查每位隊員單車手冊的書寫與繳交狀況。已完成 ' + cnt.已完成 + "　未完整 " + cnt.未完整 + "　未繳交 " + cnt.未繳交 + "　未檢核 " + cnt[""] + (late ? "　補繳 " + late : "") + "</p>" +
-      (lock ? "" : '<div class="row"><button class="sec" data-do="dHbkAll">未檢核者全部設為「已完成」</button></div>') + '<div class="scroll"><table><tr><th>姓名</th><th>手冊狀況</th><th>說明</th><th>補繳' + (adm ? "日期" : "") + "</th></tr>" + rows + "</table></div>" +
+      dlBar + '<p class="mut">訓練結束後，逐一檢查每位隊員單車手冊的書寫與繳交狀況。已完成 ' + cnt.已完成 + "　未完整 " + cnt.未完整 + "　未繳交 " + cnt.未繳交 + "　未檢核 " + cnt[""] + (late ? "　已補繳 " + late : "") + "</p>" +
+      (lock ? "" : '<div class="row"><button class="sec" data-do="dHbkAll">未檢核者全部設為「已完成」</button></div>') + '<div class="scroll"><table><tr><th>姓名</th><th>手冊狀況</th><th>說明</th>' + (adm ? "<th>補繳日期</th>" : "") + "</tr>" + rows + "</table></div>" +
       '<div class="row" style="margin-top:10px">' + (fin ? '<span class="badge ok">✔ 已回報 ' + E(fin.at) + "</span>" + (lock ? "" : '<button class="sm sec" data-do="dHbkSend">更新回報</button>') : lock ? '<span class="badge no">期限內未回報</span>' : '<button class="pri" data-do="dHbkSend">✅ 檢核完成，回報小隊老師與行政端</button>') + "</div>" +
       '<p class="mut" style="margin:6px 0 0">回報後，小隊老師在「✅ 任務檢核」、行政端在「📒 行前訓練單車手冊」會看到本次結果；之後修改也會即時更新。</p></div>';
   }
@@ -214,7 +217,7 @@ var KCD = (function () {
     var inf = (((A["info:" + sid] || {})[tid]) || {}).list || [], nh = 0, hm = members(tid);
     for (var d = 1; d <= 10; d++) if (hm.length && hm.every(function (q) { return hbsHas(q.id, d); })) nh++;   /* 10 天中全隊都上傳心得的天數 */
     var gk = A["gear:" + sid] || {}, gdone = !!(gk["T:" + tid] && gk["T:" + tid].done);
-    var hk = A["hbk:" + sid] || {}, nk = ms.filter(function (s) { return hk[s.id] && hk[s.id].r; }).length, vn = ((((A["info:" + sid] || {})[tid]) || {}).vids || []).length;
+    var hk = A["hbk:" + sid] || {}, nk = ms.filter(function (s) { return hbkEff(hk[s.id]); }).length, vn = ((((A["info:" + sid] || {})[tid]) || {}).vids || []).length;
     return { att: [marked, ms.length], gear: [gdone ? 1 : 0, 1], beh: [nb, ms.length], eco: [ne, 2], info: [inf.length, 5], hbk: [nk, ms.length], vid: [Math.min(vn, 1), 1, vn], hb: [nh, 10], n: ms.length };
   }
   /* 行前訓練任務檢核欄位：[代號, 名稱, 負責幹部] */
@@ -247,10 +250,10 @@ var KCD = (function () {
     var vids = (((A["info:" + sid] || {})[tid]) || {}).vids || [];
     h += "<h4>📷 訓練照片（資訊長：" + E(t.roles.info || "—") + "，" + inf.length + "/5）</h4>" + (inf.map(phView).join("") || '<p class="mut">尚未上傳</p>') +
       "<h4>🎬 訓練影片（資訊長：" + E(t.roles.info || "—") + "，" + vids.length + " 支；可上傳 1～3 支，上傳 1 支即完成）</h4>" + (vidList((A["info:" + sid] || {})[tid]) || '<p class="mut">尚未上傳</p>') + "</div>";
-    var hk = A["hbk:" + sid] || {}, hg = { 已完成: [], 未完整: [], 未繳交: [], 未檢核: [] };
-    ms.forEach(function (s) { var r = hk[s.id] || {}; hg[r.r || "未檢核"].push(s.name + (r.note ? "（" + r.note + "）" : "")); });
-    h += '<div class="card"><h4 style="margin:0 0 6px">📒 單車手冊繳交（行政長：' + E(t.roles.admin || "—") + "）" + (hk["T:" + tid] ? ' <span class="badge ok">已回報 ' + E(hk["T:" + tid].at) + "</span>" : ' <span class="badge wn">尚未回報</span>') + "</h4><p>已完成 <b>" + hg.已完成.length + "</b>　未完整 <b>" + hg.未完整.length + "</b>　未繳交 <b>" + hg.未繳交.length + "</b>　未檢核 <b>" + hg.未檢核.length + "</b></p>" +
-      ["未繳交", "未完整", "未檢核"].map(function (k) { return hg[k].length ? '<p class="mut" style="margin:0"><b>' + k + "：</b>" + hg[k].map(E).join("、") + "</p>" : ""; }).join("") + "</div>";
+    var hk = A["hbk:" + sid] || {}, hg = { 已完成: [], 已補繳: [], 未完整: [], 未繳交: [], 未檢核: [] };
+    ms.forEach(function (s) { var r = hk[s.id] || {}; hg[hbkEff(r) || "未檢核"].push(s.name + (r.note ? "（" + r.note + "）" : "")); });
+    h += '<div class="card"><h4 style="margin:0 0 6px">📒 單車手冊繳交（行政長：' + E(t.roles.admin || "—") + "）" + (hk["T:" + tid] ? ' <span class="badge ok">已回報 ' + E(hk["T:" + tid].at) + "</span>" : ' <span class="badge wn">尚未回報</span>') + "</h4><p>已完成 <b>" + hg.已完成.length + "</b>" + (hg.已補繳.length ? "　已補繳 <b>" + hg.已補繳.length + "</b>" : "") + "　未完整 <b>" + hg.未完整.length + "</b>　未繳交 <b>" + hg.未繳交.length + "</b>　未檢核 <b>" + hg.未檢核.length + "</b></p>" +
+      ["未繳交", "未完整", "未檢核", "已補繳"].map(function (k) { return hg[k].length ? '<p class="mut" style="margin:0"><b>' + k + "：</b>" + hg[k].map(E).join("、") + "</p>" : ""; }).join("") + "</div>";
     return h;
   }
   function reportView() {
@@ -367,24 +370,24 @@ var KCD = (function () {
   }
   function hbkCheck() {
     ensureSessions(); var c = CK.hbk, ts = ckTeams("hbk"), ns = c.n ? [c.n] : [1, 2, 3, 4, 5, 6];
-    var st = function (t, n) { var tid = "t" + t.no, sid = "pt" + n, A = A_()["hbk:" + sid] || {}, ms = members(tid, sid), o = { 已完成: 0, 未完整: 0, 未繳交: 0, 未檢核: 0, n: ms.length, sent: A["T:" + tid] }; ms.forEach(function (s) { o[(A[s.id] || {}).r || "未檢核"]++; }); return o; };
+    var st = function (t, n) { var tid = "t" + t.no, sid = "pt" + n, A = A_()["hbk:" + sid] || {}, ms = members(tid, sid), o = { 已完成: 0, 已補繳: 0, 未完整: 0, 未繳交: 0, 未檢核: 0, n: ms.length, sent: A["T:" + tid] }; ms.forEach(function (s) { o[hbkEff(A[s.id]) || "未檢核"]++; }); return o; };
     var tot = { 已完成: 0, 未完整: 0, 未繳交: 0, 未檢核: 0, n: 0 }, sentN = 0;
     ts.forEach(function (t) { ns.forEach(function (n) { var o = st(t, n); ["已完成", "未完整", "未繳交", "未檢核", "n"].forEach(function (k) { tot[k] += o[k]; }); if (o.sent) sentN++; }); });
-    var pct = tot.n ? Math.round(tot.已完成 * 100 / tot.n) : 0;
     var lateOf = function (t, n) { var A = A_()["hbk:pt" + n] || {}; return members("t" + t.no, "pt" + n).filter(function (s) { return (A[s.id] || {}).late; }).length; };
     var lateTot = 0; ts.forEach(function (t) { ns.forEach(function (n) { lateTot += lateOf(t, n); }); });
+    var pct = tot.n ? Math.round((tot.已完成 + lateTot) * 100 / tot.n) : 0;
     var dlCard = '<details class="card" data-hbkdl' + (ui.dlOpen ? " open" : "") + '><summary style="cursor:pointer"><b>⏰ 繳交期限設定</b>　<span class="mut" style="font-size:13px">期限一到，小隊老師與學生端行政長就不能再改繳交狀態；行政端仍可修改並註記補繳</span></summary><div class="scroll"><table class="gt" style="margin-top:8px"><tr><th>場次</th><th>訓練日期</th><th>繳交期限</th><th>狀態</th></tr>' +
       TR.map(function (x, i) { var n = i + 1, dl = hbkDL("pt" + n), past = dl && Date.now() > new Date(dl).getTime(); return "<tr><td>" + E(x[1]) + "</td><td>" + E(KC.md(x[0])) + '</td><td><input type="datetime-local" data-dhbkdl="' + n + '" value="' + E(dl) + '" style="min-width:190px"></td><td>' + (!dl ? '<span class="mut">未設定（不限期）</span>' : past ? '<span class="badge no">已截止</span>' : '<span class="badge wn">收件中</span>') + "</td></tr>"; }).join("") +
       '</table></div><p class="mut" style="margin:6px 0 0">選好日期時間即自動儲存；清空欄位＝取消期限。</p></details>';
     var h = ckCtl("hbk") + dlCard + '<div class="card"><h3>📒 行前訓練單車手冊　繳交統計</h3>' +
       '<div class="grid"><div class="stat"><b>' + pct + '%</b><span>完成率</span></div><div class="stat"><b style="color:#2e9e5b">' + tot.已完成 + '</b><span>已完成</span></div><div class="stat"><b style="color:#e0a21b">' + tot.未完整 + '</b><span>未完整</span></div><div class="stat"><b style="color:#d9534f">' + tot.未繳交 + '</b><span>未繳交</span></div><div class="stat"><b>' + tot.未檢核 + '</b><span>未檢核</span></div><div class="stat"><b>' + sentN + "/" + ts.length * ns.length + '</b><span>行政長已回報</span></div><div class="stat"><b style="color:#3a7bd5">' + lateTot + '</b><span>補繳</span></div></div>' +
       '<div class="scroll" style="margin-top:8px"><table class="gt"><tr><th>小隊</th><th>行政長</th>' + ns.map(function (n) { return '<th style="text-align:center;font-size:12px">' + E(TR[n - 1][1]) + "<br>" + E(KC.md(TR[n - 1][0])) + "</th>"; }).join("") + "</tr>" +
-      ts.map(function (t) { return '<tr><td><a href="#" data-do="cTeam" data-k="hbk" data-t="t' + t.no + '"><b>' + KC.tcode(t) + "</b></a></td><td>" + E(t.roles.admin || "—") + "</td>" + ns.map(function (n) { var o = st(t, n); return '<td style="text-align:center">' + ckChip(o.已完成, o.n) + (o.未完整 ? ' <span class="badge wn">缺' + o.未完整 + "</span>" : "") + (o.未繳交 ? ' <span class="badge no">未' + o.未繳交 + "</span>" : "") + (function (k) { return k ? ' <span class="badge" style="background:#e6efff;color:#3a7bd5">補' + k + "</span>" : ""; })(lateOf(t, n)) + "<br><small class=\"mut\">" + (o.sent ? "已回報" : "未回報") + "</small></td>"; }).join("") + "</tr>"; }).join("") +
+      ts.map(function (t) { return '<tr><td><a href="#" data-do="cTeam" data-k="hbk" data-t="t' + t.no + '"><b>' + KC.tcode(t) + "</b></a></td><td>" + E(t.roles.admin || "—") + "</td>" + ns.map(function (n) { var o = st(t, n); return '<td style="text-align:center">' + ckChip(o.已完成 + o.已補繳, o.n) + (o.未完整 ? ' <span class="badge wn">缺' + o.未完整 + "</span>" : "") + (o.未繳交 ? ' <span class="badge no">未' + o.未繳交 + "</span>" : "") + (function (k) { return k ? ' <span class="badge" style="background:#e6efff;color:#3a7bd5">補' + k + "</span>" : ""; })(lateOf(t, n)) + "<br><small class=\"mut\">" + (o.sent ? "已回報" : "未回報") + "</small></td>"; }).join("") + "</tr>"; }).join("") +
       '</table></div><p class="mut">綠＝已完成人數／應到人數；「缺」＝未完整、「未」＝未繳交、「補」＝補繳人數。點小隊名稱看名單；要註記補繳，請在下方「✏️ 行政修改」選小隊與場次，於「補繳日期」欄填日期。</p></div>';
     if (c.team || c.n) h += ts.map(function (t) {
       return '<div class="card"><h4 style="margin:0 0 6px">' + KC.tcode(t) + "（" + E(t.teacher) + "）</h4>" + ns.map(function (n) {
         var A = A_()["hbk:pt" + n] || {}, ms = members("t" + t.no, "pt" + n);
-        var g = { 已完成: [], 未完整: [], 未繳交: [], 未檢核: [] }; ms.forEach(function (s) { var r = A[s.id] || {}; g[r.r || "未檢核"].push(s.name + (r.note ? "（" + r.note + "）" : "")); });
+        var g = { 已完成: [], 已補繳: [], 未完整: [], 未繳交: [], 未檢核: [] }; ms.forEach(function (s) { var r = A[s.id] || {}; g[hbkEff(r) || "未檢核"].push(s.name + (r.note ? "（" + r.note + "）" : "")); });
         return '<div style="margin:6px 0"><b>' + E(TR[n - 1][1]) + "</b>　" + (A["T:t" + t.no] ? '<span style="color:#2e9e5b">已回報 ' + E(A["T:t" + t.no].at) + "</span>" : '<span class="mut">未回報</span>') + "<br>已完成 " + g.已完成.length + "　未完整 " + g.未完整.length + "　未繳交 " + g.未繳交.length + "　未檢核 " + g.未檢核.length +
           ["未繳交", "未完整"].map(function (k) { return g[k].length ? '<br><span style="color:' + (k === "未繳交" ? "#d9534f" : "#b07a00") + '"><b>' + k + "：</b>" + g[k].map(E).join("、") + "</span>" : ""; }).join("") +
           (function () { var L = ms.filter(function (s) { return (A[s.id] || {}).late; }); return L.length ? '<br><span style="color:#3a7bd5"><b>補繳：</b>' + L.map(function (s) { return E(s.name) + "（" + E(KC.md(A[s.id].late)) + "）"; }).join("、") + "</span>" : ""; })() + "</div>";
