@@ -330,7 +330,7 @@ var KCW = (function () {
   }
   /* 所有模組掛載完成後，依角色整理分頁：學生＝閱覽＋請假＋留言；教師＝閱覽＋點名＋裝備檢核＋留言 */
   function finish(role, tabs) {
-    var keep = { student: ["hub", "crew", "hbs", "leave", "msg"], teacher: ["hub", "crew", "duty", "dreport", "lvn", "roll"] }[role]; if (!keep) return;
+    var keep = { student: ["hub", "crew", "hbs", "dbar", "leave", "msg"], teacher: ["hub", "crew", "duty", "dreport", "lvn", "dbar", "roll"] }[role]; if (!keep) return;
     var by = {}; tabs.forEach(function (x) { by[x[0]] = x; });
     tabs.length = 0; keep.forEach(function (k) { if (by[k]) tabs.push(by[k]); });
   }

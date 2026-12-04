@@ -159,7 +159,7 @@
   function dtop() { return (DTOP[id] || [String(cfg.name || id).replace(/\s+/g, "")])[0]; }
   KC.driveFolder = function (pid) {
     var a = String(pid).split("|"), k = a[0], pre = (DTOP[id] || [0, id.toUpperCase()])[1];
-    var M = { hbs: "10天環臺心得", ao: "行政長任務", rem: "重要事項附件", hb: "行政長手冊", pa: "補訓申請文件", lv: "請假證明", g: "活動花絮", f: "檔案區", chat: "CALL OUT照片語音", clue: "限時任務題目圖", ref: "題庫圖片", clueImg: "題庫圖片", introImg: "題庫圖片", tipImg: "題庫圖片", afterImg: "題庫圖片" };
+    var M = { dbar: "彎把車同意書", hbs: "10天環臺心得", ao: "行政長任務", rem: "重要事項附件", hb: "行政長手冊", pa: "補訓申請文件", lv: "請假證明", g: "活動花絮", f: "檔案區", chat: "CALL OUT照片語音", clue: "限時任務題目圖", ref: "題庫圖片", clueImg: "題庫圖片", introImg: "題庫圖片", tipImg: "題庫圖片", afterImg: "題庫圖片" };
     var name = k === "dp" ? ({ eco: "環保長", info: "資訊長" }[a[1]] || "幹部" + a[1]) : M[k] || (a.length >= 3 ? "闖關上傳" : "其他");
     return pre + name;
   };
@@ -351,6 +351,7 @@
       if (r === "student") { var me = KC.bdgMe && KC.bdgMe(), m = seenAll(); var ch = false, n = KC.S.leaves.filter(function (l) { if (l.sid !== me) return false; if (m["lv:" + l.id] == null) { m["lv:" + l.id] = lvSig(l); ch = true; return false; } return m["lv:" + l.id] !== lvSig(l); }).length; if (ch) { try { localStorage.setItem(sk(), JSON.stringify(m)); } catch (e) {} } return n; }
       return 0;
     },
+    dbar: function () { return window.KCDB && KCDB.count ? KCDB.count(BR()) : 0; },   /* 彎把車申請 */
     hbs: function () {   /* G10 學生：10天環臺心得被退回重繳的天數（重繳後消失） */
       if (BR() !== "student") return 0; var me = KC.bdgMe && KC.bdgMe(), n = 0, A = KC.S.att || {};
       for (var d = 1; d <= 10; d++) { var r = (A["hbs:d" + d] || {})[me]; if (r && r.ret) n++; } return n;

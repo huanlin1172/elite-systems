@@ -114,6 +114,7 @@
   if (window.KCW) KCW.mount("student", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return me; } });
   if (window.KCG) KCG.mount("student", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return me; } });
   if (window.KCD) KCD.mount("student", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return me; } });
+  if (window.KCDB && KCDB.enabled) KCDB.mount("student", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return me; } });
   if (window.KCQ) KCQ.mount("student", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return me; } });
   if (window.KCG9) KCG9.mount("student", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return me; } });
   if (window.KCAO) KCAO.mount("student", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return me; } });

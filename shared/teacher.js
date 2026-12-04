@@ -111,6 +111,7 @@
   if (window.KCW) KCW.mount("teacher", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCG) KCG.mount("teacher", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCD) KCD.mount("teacher", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
+  if (window.KCDB && KCDB.enabled) KCDB.mount("teacher", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCQ) KCQ.mount("teacher", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCG9) KCG9.mount("teacher", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
   if (window.KCAO) KCAO.mount("teacher", { TABS: TABS, V: V, H: H, render: render, done: done, sync: sync, me: function () { return null; } });
