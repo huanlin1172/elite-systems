@@ -4,7 +4,7 @@
 var KCG = (function () {
   var E = KC.esc;
   if (window.ACT !== "g10") return { enabled: false };
-  /* 預設品項；行政端可在「✏️ 檢核品項設定」改名稱、拖曳排序、新增／刪除，存在 settings.gearCfg = {zones:[{id,name,items:[[代碼,名稱]]}], gone:[[代碼,名稱]]} */
+  /* 預設品項；行政端可在「✏️ 檢核品項設定」改名稱、拖曳排序、新增／刪除，存在 settings.gearCfg = {zones:[{id,name,items:[{k:代碼,n:名稱}]}], gone:[{k,n}]（Firestore 不能存「陣列裡的陣列」，所以存成物件）；舊式 [[代碼,名稱]]} */
   var DEF = [
     { id: "body", name: "🦺 人身安全類", items: [["helmet", "安全帽"], ["glass", "運動型防風眼鏡"], ["gloves", "單車手套"], ["bottle", "單車水壺（公發）"], ["light", "前後車燈"], ["shoes", "全包式運動鞋"], ["rain", "輕便雨衣"], ["kit", "康橋車衣＆風衣外套（含帽套）"]] },
     { id: "other", name: "🎒 其他物品", items: [["cutlery", "環保餐具"], ["nhi", "健保卡"]] }
@@ -13,9 +13,10 @@ var KCG = (function () {
   function load() {
     var c = (KC.S && KC.S.settings || {}).gearCfg, src = c && c.zones && c.zones.length ? c.zones : DEF;
     ZONES.length = 0; ALL.length = 0; Object.keys(NAME).forEach(function (k) { delete NAME[k]; });
-    src.forEach(function (z) { ZONES.push({ id: z.id, name: z.name, items: (z.items || []).map(function (i) { return [i[0], i[1]]; }) }); (z.items || []).forEach(function (i) { ALL.push(i[0]); NAME[i[0]] = i[1]; }); });
+    var P = function (i) { return Array.isArray(i) ? [i[0], i[1]] : [i.k, i.n]; };
+    src.forEach(function (z) { var it = (z.items || []).map(P); ZONES.push({ id: z.id, name: z.name, items: it }); it.forEach(function (i) { ALL.push(i[0]); NAME[i[0]] = i[1]; }); });
     DEF.forEach(function (z) { z.items.forEach(function (i) { if (!NAME[i[0]]) NAME[i[0]] = i[1]; }); });
-    ((c && c.gone) || []).forEach(function (g) { if (!NAME[g[0]]) NAME[g[0]] = g[1]; });   /* 已刪除品項：舊紀錄仍能顯示名稱 */
+    ((c && c.gone) || []).map(P).forEach(function (g) { if (!NAME[g[0]]) NAME[g[0]] = g[1]; });   /* 已刪除品項：舊紀錄仍能顯示名稱 */
   }
   load();
   var ROLE = "", CTX = null;
@@ -149,8 +150,10 @@ var KCG = (function () {
     };
     /* ---- 品項設定（行政端） ---- */
     function cfgEdit(fn) {
-      ctx.sync(); load(); var c = (KC.S.settings || {}).gearCfg || {}, z = ZONES.map(function (q) { return { id: q.id, name: q.name, items: q.items.map(function (i) { return [i[0], i[1]]; }) }; }), g = (c.gone || []).slice();
-      if (fn(z, g) === false) return; KC.S.settings.gearCfg = { zones: z, gone: g, at: new Date().toISOString() }; ui.ed = true; ctx.done();
+      ctx.sync(); load(); var c = (KC.S.settings || {}).gearCfg || {}, P = function (i) { return Array.isArray(i) ? [i[0], i[1]] : [i.k, i.n]; }, z = ZONES.map(function (q) { return { id: q.id, name: q.name, items: q.items.map(function (i) { return [i[0], i[1]]; }) }; }), g = (c.gone || []).slice();
+      g = g.map(P); if (fn(z, g) === false) return;
+      var O = function (i) { return { k: i[0], n: i[1] }; };
+      KC.S.settings.gearCfg = { zones: z.map(function (q) { return { id: q.id, name: q.name, items: q.items.map(O) }; }), gone: g.map(O), at: new Date().toISOString() }; ui.ed = true; ctx.done();
     }
     H.gItemAdd = function (d) {
       var el = document.getElementById("gnew_" + d.z), v = el ? el.value.trim() : ""; if (!v) return alert("請輸入品項名稱");
